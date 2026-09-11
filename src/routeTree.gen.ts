@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as FinancasRouteImport } from './routes/financas'
 import { Route as MapaRouteImport } from './routes/mapa'
 import { Route as MetasRouteImport } from './routes/metas'
+import { Route as PerfilRouteImport } from './routes/perfil'
 import { Route as RecompensasRouteImport } from './routes/recompensas'
 import { Route as TarefasRouteImport } from './routes/tarefas'
 import { Route as TreinosRouteImport } from './routes/treinos'
@@ -37,6 +38,11 @@ const MetasRoute = MetasRouteImport.update({
   path: '/metas',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PerfilRoute = PerfilRouteImport.update({
+  id: '/perfil',
+  path: '/perfil',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const RecompensasRoute = RecompensasRouteImport.update({
   id: '/recompensas',
   path: '/recompensas',
@@ -58,6 +64,7 @@ export interface FileRoutesByFullPath {
   '/financas': typeof FinancasRoute
   '/mapa': typeof MapaRoute
   '/metas': typeof MetasRoute
+  '/perfil': typeof PerfilRoute
   '/recompensas': typeof RecompensasRoute
   '/tarefas': typeof TarefasRoute
   '/treinos': typeof TreinosRoute
@@ -67,6 +74,7 @@ export interface FileRoutesByTo {
   '/financas': typeof FinancasRoute
   '/mapa': typeof MapaRoute
   '/metas': typeof MetasRoute
+  '/perfil': typeof PerfilRoute
   '/recompensas': typeof RecompensasRoute
   '/tarefas': typeof TarefasRoute
   '/treinos': typeof TreinosRoute
@@ -77,6 +85,7 @@ export interface FileRoutesById {
   '/financas': typeof FinancasRoute
   '/mapa': typeof MapaRoute
   '/metas': typeof MetasRoute
+  '/perfil': typeof PerfilRoute
   '/recompensas': typeof RecompensasRoute
   '/tarefas': typeof TarefasRoute
   '/treinos': typeof TreinosRoute
@@ -88,6 +97,7 @@ export interface FileRouteTypes {
     | '/financas'
     | '/mapa'
     | '/metas'
+    | '/perfil'
     | '/recompensas'
     | '/tarefas'
     | '/treinos'
@@ -97,6 +107,7 @@ export interface FileRouteTypes {
     | '/financas'
     | '/mapa'
     | '/metas'
+    | '/perfil'
     | '/recompensas'
     | '/tarefas'
     | '/treinos'
@@ -106,6 +117,7 @@ export interface FileRouteTypes {
     | '/financas'
     | '/mapa'
     | '/metas'
+    | '/perfil'
     | '/recompensas'
     | '/tarefas'
     | '/treinos'
@@ -116,6 +128,7 @@ export interface RootRouteChildren {
   FinancasRoute: typeof FinancasRoute
   MapaRoute: typeof MapaRoute
   MetasRoute: typeof MetasRoute
+  PerfilRoute: typeof PerfilRoute
   RecompensasRoute: typeof RecompensasRoute
   TarefasRoute: typeof TarefasRoute
   TreinosRoute: typeof TreinosRoute
@@ -151,6 +164,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MetasRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/perfil': {
+      id: '/perfil'
+      path: '/perfil'
+      fullPath: '/perfil'
+      preLoaderRoute: typeof PerfilRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/recompensas': {
       id: '/recompensas'
       path: '/recompensas'
@@ -180,6 +200,7 @@ const rootRouteChildren: RootRouteChildren = {
   FinancasRoute: FinancasRoute,
   MapaRoute: MapaRoute,
   MetasRoute: MetasRoute,
+  PerfilRoute: PerfilRoute,
   RecompensasRoute: RecompensasRoute,
   TarefasRoute: TarefasRoute,
   TreinosRoute: TreinosRoute,
