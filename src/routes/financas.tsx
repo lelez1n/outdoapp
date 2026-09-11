@@ -68,7 +68,7 @@ function Financas() {
   const answer = (q: string) => {
     const money = q.match(/(\d+[.,]?\d*)/);
     if (/registrar gasto/i.test(q) && money) {
-      const value = Number(money[1].replace(",", "."));
+      const value = Number((money[1] ?? "0").replace(",", "."));
       const cat = q.split(" em ")[1]?.trim() || "Outros";
       setTxs((prev) => [
         ...prev,
