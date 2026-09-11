@@ -9,7 +9,7 @@ import {
   User,
 } from "lucide-react";
 
-const items = [
+const items: { to: string; label: string; Icon: typeof Home; exact?: boolean }[] = [
   { to: "/", label: "Hábitos", Icon: Home, exact: true },
   { to: "/tarefas", label: "Tarefas", Icon: ListChecks },
   { to: "/metas", label: "Metas", Icon: Target },
@@ -17,7 +17,7 @@ const items = [
   { to: "/financas", label: "Finanças", Icon: Wallet },
   { to: "/treinos", label: "Treinos", Icon: Dumbbell },
   { to: "/perfil", label: "Perfil", Icon: User },
-] as const;
+];
 
 export function BottomNav() {
   return (
@@ -26,7 +26,7 @@ export function BottomNav() {
         {items.map(({ to, label, Icon, exact }) => (
           <li key={to} className="min-w-0 flex-1">
             <Link
-              to={to}
+              to={to as "/"}
               activeOptions={{ exact: Boolean(exact) }}
               className="group flex flex-col items-center gap-1 py-2 text-muted-foreground data-[status=active]:text-foreground"
             >
