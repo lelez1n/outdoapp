@@ -124,8 +124,8 @@ function Habitos() {
               <ChevronLeft className="h-5 w-5" />
             </button>
             <span className="text-sm font-semibold">
-              {days[0].getDate()}–{days[6].getDate()}{" "}
-              {SHORT_MONTHS[days[6].getMonth()]}
+              {weekStart.getDate()}–{addDays(weekStart, 6).getDate()}{" "}
+              {SHORT_MONTHS[addDays(weekStart, 6).getMonth()]}
             </span>
             <button
               type="button"
