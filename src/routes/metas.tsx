@@ -147,7 +147,7 @@ function Metas() {
               ? "Nenhuma meta ainda."
               : "Nada arquivado. Termine alguma coisa primeiro."
           }
-          actionLabel={tab === "ativas" ? "Criar primeira meta" : undefined}
+          actionLabel={tab === "ativas" ? "Criar primeira meta" : ""}
           onAction={tab === "ativas" ? () => setOpen(true) : undefined}
         />
       ) : (
