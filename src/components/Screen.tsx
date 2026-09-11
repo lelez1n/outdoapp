@@ -65,8 +65,8 @@ export function EmptyState({
   onAction,
 }: {
   message: string;
-  actionLabel?: string;
-  onAction?: () => void;
+  actionLabel?: string | undefined;
+  onAction?: (() => void) | undefined;
 }) {
   return (
     <div className="flex flex-col items-center gap-4 py-16 text-center">
