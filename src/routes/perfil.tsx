@@ -18,6 +18,7 @@ import {
 import { Screen, ScreenHeader } from "@/components/Screen";
 import { ProfilePhotoEditor } from "@/components/ProfilePhotoEditor";
 import { useStored } from "@/lib/store";
+import { revokeAccess } from "@/lib/access-guard";
 import {
   ACCENT_PRESETS,
   DEFAULT_ACCENT,
