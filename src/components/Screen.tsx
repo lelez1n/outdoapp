@@ -24,10 +24,10 @@ export function Screen({ children }: { children: ReactNode }) {
       </div>
 
       {isHome ? (
-        <div className="mb-6 flex items-center gap-3 border-l-2 border-primary pl-3">
+        <div className="mb-6 flex items-center gap-3">
           <ProfileAvatar name={name} size={42} />
           <div className="min-w-0">
-            <p className="font-mono text-[9px] tracking-[0.13em] text-muted-foreground uppercase">BEM-VINDO DE VOLTA</p>
+            <p className="text-[10px] font-medium text-muted-foreground">Bem-vindo de volta</p>
             <p className="mt-0.5 truncate font-display text-lg font-extrabold">{name}</p>
           </div>
         </div>
@@ -73,15 +73,15 @@ export function Segmented<T extends string>({
   onChange: (v: T) => void;
 }) {
   return (
-    <div className="outdo-switch flex p-1">
+    <div className="flex rounded-2xl border border-border bg-secondary/80 p-1.5">
       {options.map((o) => (
         <button
           key={o.value}
           type="button"
           onClick={() => onChange(o.value)}
-          className={`relative flex-1 px-4 py-2.5 font-mono text-[10px] font-semibold tracking-[0.08em] uppercase transition-[transform,background-color,color] duration-100 active:scale-[0.985] ${
+          className={`relative flex-1 rounded-xl px-4 py-2.5 text-xs font-semibold transition-[transform,background-color,color,box-shadow] duration-100 active:scale-[0.985] ${
             value === o.value
-              ? "bg-primary text-primary-foreground"
+              ? "bg-primary text-primary-foreground shadow-sm"
               : "text-muted-foreground hover:text-foreground"
           }`}
         >
