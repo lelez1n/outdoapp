@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowRight, Eye, EyeOff, LockKeyhole, Mail } from "lucide-react";
-import { OutdoMark } from "@/components/OutdoBrand";
+import outdoLogo from "@/assets/outdo-logo.png";
 
 export const Route = createFileRoute("/acesso")({
   staticData: { sitemap: false },
