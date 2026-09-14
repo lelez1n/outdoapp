@@ -135,7 +135,7 @@ function RootComponent() {
     // Pré-carrega apenas as telas da barra principal depois que a tela atual já apareceu.
     // O restante continua usando preload por intenção, evitando disputar rede/CPU no celular.
     const timer = window.setTimeout(() => {
-      (["/tarefas", "/foco", "/treinos"] as const).forEach((to) => {
+      (["/sono", "/treinos", "/foco"] as const).forEach((to) => {
         void router.preloadRoute({ to } as any);
       });
     }, 350);
