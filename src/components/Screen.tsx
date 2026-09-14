@@ -14,7 +14,7 @@ export function Screen({ children }: { children: ReactNode }) {
     <main className="page-enter relative z-10 mx-auto min-h-screen w-full max-w-3xl px-4 pt-4 pb-28 sm:px-6 sm:pt-6">
       <div className="mb-7 flex items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <img src={outdoLogo} alt="Logo Outdo" className="h-12 w-12 object-contain" />
+          <img src={outdoLogo.url} alt="Logo Outdo" className="h-10 w-10 object-contain" />
           <p className="font-display text-sm font-extrabold tracking-[0.18em]">OUTDO</p>
         </div>
         <span className="outdo-live-chip">
