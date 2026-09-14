@@ -1,8 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
-import { ArrowRight, Eye, EyeOff, LockKeyhole, Mail } from "lucide-react";
+import { ArrowRight, Eye, EyeOff, LockKeyhole, Mail, MessageCircle } from "lucide-react";
 import outdoLogoAsset from "@/assets/outdo-logo.png.asset.json";
+
 const outdoLogo = outdoLogoAsset.url;
+const SUPPORT_URL =
+  "https://wa.me/5551994098614?text=Ol%C3%A1%2C%20preciso%20de%20ajuda%20com%20meu%20acesso%20ao%20Outdo.";
 
 export const Route = createFileRoute("/acesso")({
   staticData: { sitemap: false },
@@ -41,57 +44,57 @@ function AccessPage() {
   };
 
   return (
-    <main className="relative min-h-[100dvh] overflow-hidden bg-background px-4 py-6 text-foreground">
-      <div className="pointer-events-none absolute inset-0 opacity-70 [background:radial-gradient(circle_at_50%_18%,color-mix(in_oklab,var(--color-primary)_11%,transparent),transparent_24rem)]" />
+    <main className="relative min-h-[100dvh] overflow-hidden bg-background px-4 py-6 text-foreground sm:px-6">
+      <div className="pointer-events-none absolute inset-0 opacity-75 [background:radial-gradient(circle_at_50%_16%,color-mix(in_oklab,var(--color-primary)_13%,transparent),transparent_22rem)]" />
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-primary/45 to-transparent" />
 
       <div className="relative mx-auto flex min-h-[calc(100dvh-3rem)] w-full max-w-md flex-col justify-center">
-        <div className="mb-9 flex flex-col items-center text-center">
-          <img src={outdoLogo} alt="Logo Outdo" className="h-20 w-20 object-contain" />
-          <p className="mt-3 font-display text-sm font-extrabold tracking-[0.18em]">OUTDO</p>
-          <p className="mt-1 font-mono text-[8px] tracking-[0.16em] text-muted-foreground">PRIVATE ACCESS</p>
+        <div className="mb-5 flex justify-center">
+          <img src={outdoLogo} alt="Logo Outdo" className="h-20 w-20 object-contain drop-shadow-[0_10px_28px_rgba(0,0,0,0.28)]" />
         </div>
 
-        <section className="rounded-3xl border border-border bg-card/95 p-5 shadow-[0_18px_55px_rgba(0,0,0,0.22)] sm:p-6">
+        <section className="relative overflow-hidden rounded-[30px] border border-border bg-card/96 p-5 shadow-[0_22px_70px_rgba(0,0,0,0.26)] sm:p-6">
+          <div className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-primary/70 to-transparent" />
+
           <div className="text-center">
-            <p className="outdo-eyebrow">ACCESS / VERIFIED</p>
-            <h1 className="mt-3 font-display text-3xl font-extrabold tracking-[-0.04em]">
+            <h1 className="font-display text-[2.15rem] font-black leading-[0.98] tracking-[-0.065em] sm:text-[2.35rem]">
               {mode === "first" ? "Crie seu acesso" : "Acesse sua conta"}
             </h1>
-            <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-muted-foreground">
+            <p className="mx-auto mt-3 max-w-sm text-[13px] leading-5 text-muted-foreground">
               {mode === "first"
                 ? "Use o mesmo e-mail informado na compra para definir sua senha."
                 : "Entre com o e-mail usado na compra e sua senha."}
             </p>
           </div>
 
-          <div className="mt-5 flex rounded-2xl bg-secondary/75 p-1">
+          <div className="mt-6 flex rounded-2xl border border-border/70 bg-secondary/70 p-1">
             <button
               type="button"
               onClick={() => switchMode("first")}
-              className={`flex-1 rounded-xl px-3 py-2.5 text-xs font-semibold transition-colors ${mode === "first" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground"}`}
+              className={`flex-1 rounded-xl px-3 py-2.5 text-xs font-bold transition-[background-color,color,box-shadow] duration-100 ${mode === "first" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground"}`}
             >
               Primeiro acesso
             </button>
             <button
               type="button"
               onClick={() => switchMode("login")}
-              className={`flex-1 rounded-xl px-3 py-2.5 text-xs font-semibold transition-colors ${mode === "login" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground"}`}
+              className={`flex-1 rounded-xl px-3 py-2.5 text-xs font-bold transition-[background-color,color,box-shadow] duration-100 ${mode === "login" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground"}`}
             >
               Já tenho senha
             </button>
           </div>
 
           <form
-            className="mt-5 space-y-3"
+            className="mt-5 space-y-3.5"
             onSubmit={(event) => {
               event.preventDefault();
               if (!valid) return;
-              setMessage("A validação segura da compra será concluída quando conectarmos a LastLink ao banco de acessos.");
+              setMessage("A validação segura será concluída quando o banco de acessos da LastLink estiver conectado.");
             }}
           >
             <label className="block">
-              <span className="mb-1.5 block text-[10px] font-semibold text-muted-foreground">E-mail da compra</span>
-              <span className="flex items-center gap-3 rounded-2xl border border-border bg-input px-3.5 focus-within:border-primary/60">
+              <span className="mb-1.5 block text-[10px] font-bold tracking-[0.02em] text-muted-foreground">E-mail da compra</span>
+              <span className="flex items-center gap-3 rounded-2xl border border-border bg-input px-3.5 transition-colors focus-within:border-primary/65">
                 <Mail className="h-4 w-4 shrink-0 text-primary" />
                 <input
                   type="email"
@@ -99,14 +102,14 @@ function AccessPage() {
                   value={email}
                   onChange={(event) => setEmail(event.target.value)}
                   placeholder="seu@email.com"
-                  className="h-12 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground/55"
+                  className="h-12 min-w-0 flex-1 bg-transparent text-sm font-medium outline-none placeholder:font-normal placeholder:text-muted-foreground/50"
                 />
               </span>
             </label>
 
             <label className="block">
-              <span className="mb-1.5 block text-[10px] font-semibold text-muted-foreground">Senha</span>
-              <span className="flex items-center gap-3 rounded-2xl border border-border bg-input px-3.5 focus-within:border-primary/60">
+              <span className="mb-1.5 block text-[10px] font-bold tracking-[0.02em] text-muted-foreground">Senha</span>
+              <span className="flex items-center gap-3 rounded-2xl border border-border bg-input px-3.5 transition-colors focus-within:border-primary/65">
                 <LockKeyhole className="h-4 w-4 shrink-0 text-primary" />
                 <input
                   type={showPassword ? "text" : "password"}
@@ -114,12 +117,12 @@ function AccessPage() {
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}
                   placeholder={mode === "first" ? "Crie uma senha" : "Sua senha"}
-                  className="h-12 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground/55"
+                  className="h-12 min-w-0 flex-1 bg-transparent text-sm font-medium outline-none placeholder:font-normal placeholder:text-muted-foreground/50"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword((value) => !value)}
-                  className="grid h-9 w-9 place-items-center rounded-xl text-muted-foreground"
+                  className="grid h-9 w-9 place-items-center rounded-xl text-muted-foreground active:bg-secondary"
                   aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
                 >
                   {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -129,8 +132,8 @@ function AccessPage() {
 
             {mode === "first" ? (
               <label className="block">
-                <span className="mb-1.5 block text-[10px] font-semibold text-muted-foreground">Confirmar senha</span>
-                <span className="flex items-center gap-3 rounded-2xl border border-border bg-input px-3.5 focus-within:border-primary/60">
+                <span className="mb-1.5 block text-[10px] font-bold tracking-[0.02em] text-muted-foreground">Confirmar senha</span>
+                <span className="flex items-center gap-3 rounded-2xl border border-border bg-input px-3.5 transition-colors focus-within:border-primary/65">
                   <LockKeyhole className="h-4 w-4 shrink-0 text-primary" />
                   <input
                     type={showPassword ? "text" : "password"}
@@ -138,7 +141,7 @@ function AccessPage() {
                     value={confirmPassword}
                     onChange={(event) => setConfirmPassword(event.target.value)}
                     placeholder="Repita a senha"
-                    className="h-12 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground/55"
+                    className="h-12 min-w-0 flex-1 bg-transparent text-sm font-medium outline-none placeholder:font-normal placeholder:text-muted-foreground/50"
                   />
                 </span>
               </label>
@@ -149,26 +152,30 @@ function AccessPage() {
               disabled={!valid}
               className="outdo-primary-button mt-2 flex w-full items-center justify-between rounded-2xl px-4 py-3.5 text-sm disabled:cursor-not-allowed disabled:opacity-35"
             >
-              <span>{mode === "first" ? "Validar compra e criar acesso" : "Entrar"}</span>
+              <span>{mode === "first" ? "Validar acesso" : "Entrar"}</span>
               <ArrowRight className="h-4 w-4" />
             </button>
           </form>
 
           {message ? (
-            <p className="mt-4 rounded-2xl border border-primary/15 bg-primary/[0.045] p-3 text-xs leading-relaxed text-muted-foreground">
+            <p aria-live="polite" className="mt-4 rounded-2xl border border-primary/15 bg-primary/[0.045] p-3 text-xs leading-relaxed text-muted-foreground">
               {message}
             </p>
           ) : null}
 
           <div className="mt-6 border-t border-border pt-4 text-center">
-            <p className="text-[11px] font-semibold">Acesso exclusivo para clientes Outdo</p>
-            <p className="mt-1 text-[10px] text-muted-foreground">Seu e-mail precisa estar vinculado a uma compra confirmada.</p>
+            <p className="text-[11px] text-muted-foreground">Comprou e não conseguiu entrar?</p>
+            <a
+              href={SUPPORT_URL}
+              target="_blank"
+              rel="noreferrer"
+              className="mt-2 inline-flex items-center justify-center gap-2 rounded-xl border border-border bg-secondary/70 px-4 py-2.5 text-xs font-bold transition-colors hover:border-primary/35 hover:text-primary"
+            >
+              <MessageCircle className="h-4 w-4" />
+              Fale com o suporte
+            </a>
           </div>
         </section>
-
-        <p className="mt-5 text-center text-[10px] text-muted-foreground">
-          Comprou e não conseguiu entrar? Fale com o suporte.
-        </p>
       </div>
     </main>
   );
