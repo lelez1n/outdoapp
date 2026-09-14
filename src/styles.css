@@ -32,12 +32,13 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --font-display: "Space Grotesk", system-ui, sans-serif;
-  --font-sans: "Inter", system-ui, sans-serif;
+  --font-display: "Sora", system-ui, sans-serif;
+  --font-sans: "Manrope", system-ui, sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", "Cascadia Code", "Roboto Mono", monospace;
 }
 
 :root {
-  --radius: 1rem;
+  --radius: 0.9rem;
   --background: oklch(0.055 0.006 85);
   --foreground: oklch(0.985 0 0);
   --card: oklch(0.105 0.008 85);
@@ -76,7 +77,6 @@
   --input: oklch(0.94 0.008 85);
 }
 
-/* Compatibilidade com usuários que já tinham selecionado o antigo tema Ouro. */
 .theme-gold {
   --background: oklch(0.075 0.014 80);
   --foreground: oklch(0.985 0 0);
@@ -101,14 +101,16 @@
   body {
     min-height: 100vh;
     background:
-      radial-gradient(circle at 50% -18%, color-mix(in oklab, var(--color-primary) 13%, transparent), transparent 34rem),
-      radial-gradient(circle at 105% 35%, color-mix(in oklab, var(--color-primary) 5%, transparent), transparent 30rem),
+      linear-gradient(color-mix(in oklab, var(--color-primary) 2.8%, transparent) 1px, transparent 1px),
+      linear-gradient(90deg, color-mix(in oklab, var(--color-primary) 2.8%, transparent) 1px, transparent 1px),
+      linear-gradient(180deg, color-mix(in oklab, var(--color-primary) 5%, transparent), transparent 18rem),
       var(--color-background);
+    background-size: 28px 28px, 28px 28px, auto, auto;
     color: var(--color-foreground);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
-    transition: color 140ms ease, background-color 140ms ease;
+    transition: color 100ms ease, background-color 100ms ease;
   }
 
   button,
@@ -128,7 +130,7 @@
   h2,
   h3 {
     font-family: var(--font-display);
-    letter-spacing: -0.025em;
+    letter-spacing: -0.035em;
   }
 
   ::selection {
@@ -139,38 +141,37 @@
 
 @utility screen-title {
   font-family: var(--font-display);
-  font-weight: 700;
-  font-size: clamp(1.9rem, 6vw, 2.7rem);
-  line-height: 0.96;
-  text-transform: uppercase;
-  letter-spacing: -0.045em;
+  font-weight: 800;
+  font-size: clamp(2rem, 6vw, 2.8rem);
+  line-height: 0.98;
+  letter-spacing: -0.055em;
 }
 
 @utility card-surface {
-  background:
-    linear-gradient(145deg, color-mix(in oklab, var(--color-card) 96%, white 4%), var(--color-card));
-  border: 1px solid color-mix(in oklab, var(--color-border) 82%, var(--color-primary) 18%);
-  border-radius: calc(var(--radius) + 8px);
-  box-shadow:
-    0 18px 60px rgba(0, 0, 0, 0.22),
-    inset 0 1px 0 rgba(255, 255, 255, 0.025);
+  position: relative;
+  overflow: hidden;
+  background: color-mix(in oklab, var(--color-card) 97%, var(--color-primary) 3%);
+  border: 1px solid color-mix(in oklab, var(--color-border) 88%, var(--color-primary) 12%);
+  border-radius: 5px 18px 18px 18px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
 }
 
 @utility gold-card {
+  position: relative;
+  overflow: hidden;
   background:
-    linear-gradient(145deg, color-mix(in oklab, var(--color-card) 92%, var(--color-primary) 8%), var(--color-card));
-  border: 1px solid color-mix(in oklab, var(--color-primary) 40%, var(--color-border));
-  border-radius: calc(var(--radius) + 8px);
-  box-shadow:
-    0 20px 65px rgba(0, 0, 0, 0.28),
-    0 0 38px color-mix(in oklab, var(--color-primary) 7%, transparent);
+    linear-gradient(115deg, color-mix(in oklab, var(--color-primary) 9%, var(--color-card)), var(--color-card) 52%);
+  border: 1px solid color-mix(in oklab, var(--color-primary) 36%, var(--color-border));
+  border-radius: 5px 22px 22px 22px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.16);
 }
 
 @utility outdo-eyebrow {
   color: var(--color-primary);
-  font-size: 0.68rem;
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
   font-weight: 700;
-  letter-spacing: 0.24em;
+  letter-spacing: 0.18em;
   text-transform: uppercase;
 }
 
@@ -181,10 +182,70 @@
   }
 }
 
+.outdo-mark-shell {
+  border: 1px solid color-mix(in oklab, var(--color-primary) 42%, var(--color-border));
+  border-radius: 4px 13px 13px 13px;
+  background: color-mix(in oklab, var(--color-primary) 9%, var(--color-card));
+}
+
+.outdo-live-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42rem;
+  border: 1px solid color-mix(in oklab, var(--color-primary) 24%, var(--color-border));
+  border-radius: 999px;
+  padding: 0.42rem 0.65rem;
+  color: var(--color-primary);
+  background: color-mix(in oklab, var(--color-primary) 4%, transparent);
+  font-family: var(--font-mono);
+  font-size: 0.53rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+}
+
+.outdo-glyph-box {
+  display: grid;
+  place-items: center;
+  border: 1px solid color-mix(in oklab, var(--color-primary) 30%, var(--color-border));
+  border-radius: 3px 12px 12px 12px;
+  background: color-mix(in oklab, var(--color-primary) 7%, var(--color-card));
+}
+
+.outdo-switch {
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: 4px 14px 14px 14px;
+  background: var(--color-secondary);
+}
+
+.outdo-switch > button {
+  border-radius: 2px 10px 10px 10px;
+}
+
+.outdo-primary-button {
+  border-radius: 3px 12px 12px 12px;
+  background: var(--color-primary);
+  color: var(--color-primary-foreground);
+  font-family: var(--font-sans);
+  font-weight: 750;
+  transition: transform 90ms ease, filter 90ms ease;
+}
+
+.outdo-primary-button:active {
+  transform: scale(0.985);
+  filter: brightness(0.96);
+}
+
+.outdo-divider {
+  height: 1px;
+  background: linear-gradient(90deg, var(--color-primary), transparent 72%);
+  opacity: 0.35;
+}
+
 @keyframes soft-rise {
   from {
     opacity: 0;
-    transform: translate3d(0, 6px, 0);
+    transform: translate3d(0, 3px, 0);
   }
   to {
     opacity: 1;
@@ -200,7 +261,7 @@
 @keyframes nav-sheet-in {
   from {
     opacity: 0;
-    transform: translate3d(0, 14px, 0) scale(0.985);
+    transform: translate3d(0, 8px, 0) scale(0.992);
   }
   to {
     opacity: 1;
@@ -208,19 +269,27 @@
   }
 }
 
+@keyframes cursor-blink {
+  0%, 45% { opacity: 1; }
+  46%, 100% { opacity: 0; }
+}
+
 .page-enter {
-  animation: soft-rise 175ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: soft-rise 115ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .nav-overlay-enter {
-  animation: nav-overlay-in 140ms ease-out both;
+  animation: nav-overlay-in 90ms ease-out both;
 }
 
 .nav-sheet-enter {
-  animation: nav-sheet-in 190ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: nav-sheet-in 125ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-/* Remove o selo visual do construtor quando ele for injetado na página publicada. */
+.type-cursor {
+  animation: cursor-blink 760ms step-end infinite;
+}
+
 #lovable-badge,
 .lovable-badge,
 [data-lovable-badge],
