@@ -1,29 +1,79 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { supabase } from "./supabase";
 
 export function useStored<T>(key: string, initial: T) {
   const [value, setValue] = useState<T>(initial);
   const [loaded, setLoaded] = useState(false);
+  const userIdRef = useRef<string | null>(null);
 
   useEffect(() => {
-    try {
-      const raw = localStorage.getItem(`outdo:${key}`);
-      if (raw) setValue(JSON.parse(raw) as T);
-    } catch {
-      /* ignore */
-    }
-    setLoaded(true);
+    let cancelled = false;
+
+    const load = async () => {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const userId = sessionData.session?.user.id ?? null;
+      userIdRef.current = userId;
+
+      let legacyValue: T | undefined;
+      try {
+        const legacyRaw = localStorage.getItem(`outdo:${key}`);
+        if (legacyRaw) legacyValue = JSON.parse(legacyRaw) as T;
+      } catch {
+        /* ignore malformed legacy data */
+      }
+
+      if (!userId) {
+        if (!cancelled && legacyValue !== undefined) setValue(legacyValue);
+        if (!cancelled) setLoaded(true);
+        return;
+      }
+
+      const localKey = `outdo:${userId}:${key}`;
+      try {
+        const localRaw = localStorage.getItem(localKey);
+        if (localRaw && !cancelled) setValue(JSON.parse(localRaw) as T);
+      } catch {
+        /* ignore malformed local cache */
+      }
+
+      const { data, error } = await supabase
+        .from("user_kv")
+        .select("value")
+        .eq("user_id", userId)
+        .eq("key", key)
+        .maybeSingle();
+
+      if (!error && data?.value !== undefined) {
+        const remoteValue = data.value as T;
+        if (!cancelled) setValue(remoteValue);
+        try { localStorage.setItem(localKey, JSON.stringify(remoteValue)); } catch { /* cache is best effort */ }
+      } else if (!error && legacyValue !== undefined) {
+        if (!cancelled) setValue(legacyValue);
+        try { localStorage.setItem(localKey, JSON.stringify(legacyValue)); } catch { /* cache is best effort */ }
+        await supabase.from("user_kv").upsert({ user_id: userId, key, value: legacyValue as any }, { onConflict: "user_id,key" });
+      }
+
+      if (!cancelled) setLoaded(true);
+    };
+
+    void load();
+    return () => { cancelled = true; };
   }, [key]);
 
   const update = useCallback(
     (next: T | ((prev: T) => T)) => {
       setValue((prev) => {
-        const resolved =
-          typeof next === "function" ? (next as (p: T) => T)(prev) : next;
-        try {
-          localStorage.setItem(`outdo:${key}`, JSON.stringify(resolved));
-        } catch {
-          /* ignore */
+        const resolved = typeof next === "function" ? (next as (p: T) => T)(prev) : next;
+        const userId = userIdRef.current;
+
+        if (userId) {
+          try { localStorage.setItem(`outdo:${userId}:${key}`, JSON.stringify(resolved)); } catch { /* cache is best effort */ }
+          void supabase.from("user_kv").upsert(
+            { user_id: userId, key, value: resolved as any },
+            { onConflict: "user_id,key" },
+          );
         }
+
         return resolved;
       });
     },
@@ -33,7 +83,7 @@ export function useStored<T>(key: string, initial: T) {
   return [value, update, loaded] as const;
 }
 
-export const uid = () => Math.random().toString(36).slice(2, 10);
+export const uid = () => crypto.randomUUID?.() ?? Math.random().toString(36).slice(2, 10);
 
 export const WEEKDAYS = ["SEG", "TER", "QUA", "QUI", "SEX", "SÁB", "DOM"];
 
@@ -70,20 +120,7 @@ export const MONTHS = [
   "Dezembro",
 ];
 
-export const SHORT_MONTHS = [
-  "Jan",
-  "Fev",
-  "Mar",
-  "Abr",
-  "Mai",
-  "Jun",
-  "Jul",
-  "Ago",
-  "Set",
-  "Out",
-  "Nov",
-  "Dez",
-];
+export const SHORT_MONTHS = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
 
 export const QUOTES = [
   "Vai desistir antes de começar? Clássico.",
