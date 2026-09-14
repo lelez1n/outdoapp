@@ -18,6 +18,7 @@ import { Route as MetasRouteImport } from './routes/metas'
 import { Route as PerfilRouteImport } from './routes/perfil'
 import { Route as RecompensasRouteImport } from './routes/recompensas'
 import { Route as SonoRouteImport } from './routes/sono'
+import { Route as SugestoesRouteImport } from './routes/sugestoes'
 import { Route as TarefasRouteImport } from './routes/tarefas'
 import { Route as TreinosRouteImport } from './routes/treinos'
 
@@ -66,6 +67,11 @@ const SonoRoute = SonoRouteImport.update({
   path: '/sono',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SugestoesRoute = SugestoesRouteImport.update({
+  id: '/sugestoes',
+  path: '/sugestoes',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TarefasRoute = TarefasRouteImport.update({
   id: '/tarefas',
   path: '/tarefas',
@@ -87,6 +93,7 @@ export interface FileRoutesByFullPath {
   '/perfil': typeof PerfilRoute
   '/recompensas': typeof RecompensasRoute
   '/sono': typeof SonoRoute
+  '/sugestoes': typeof SugestoesRoute
   '/tarefas': typeof TarefasRoute
   '/treinos': typeof TreinosRoute
 }
@@ -100,6 +107,7 @@ export interface FileRoutesByTo {
   '/perfil': typeof PerfilRoute
   '/recompensas': typeof RecompensasRoute
   '/sono': typeof SonoRoute
+  '/sugestoes': typeof SugestoesRoute
   '/tarefas': typeof TarefasRoute
   '/treinos': typeof TreinosRoute
 }
@@ -114,6 +122,7 @@ export interface FileRoutesById {
   '/perfil': typeof PerfilRoute
   '/recompensas': typeof RecompensasRoute
   '/sono': typeof SonoRoute
+  '/sugestoes': typeof SugestoesRoute
   '/tarefas': typeof TarefasRoute
   '/treinos': typeof TreinosRoute
 }
@@ -129,6 +138,7 @@ export interface FileRouteTypes {
     | '/perfil'
     | '/recompensas'
     | '/sono'
+    | '/sugestoes'
     | '/tarefas'
     | '/treinos'
   fileRoutesByTo: FileRoutesByTo
@@ -142,6 +152,7 @@ export interface FileRouteTypes {
     | '/perfil'
     | '/recompensas'
     | '/sono'
+    | '/sugestoes'
     | '/tarefas'
     | '/treinos'
   id:
@@ -155,6 +166,7 @@ export interface FileRouteTypes {
     | '/perfil'
     | '/recompensas'
     | '/sono'
+    | '/sugestoes'
     | '/tarefas'
     | '/treinos'
   fileRoutesById: FileRoutesById
@@ -169,6 +181,7 @@ export interface RootRouteChildren {
   PerfilRoute: typeof PerfilRoute
   RecompensasRoute: typeof RecompensasRoute
   SonoRoute: typeof SonoRoute
+  SugestoesRoute: typeof SugestoesRoute
   TarefasRoute: typeof TarefasRoute
   TreinosRoute: typeof TreinosRoute
 }
@@ -238,6 +251,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SonoRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/sugestoes': {
+      id: '/sugestoes'
+      path: '/sugestoes'
+      fullPath: '/sugestoes'
+      preLoaderRoute: typeof SugestoesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/tarefas': {
       id: '/tarefas'
       path: '/tarefas'
@@ -265,6 +285,7 @@ const rootRouteChildren: RootRouteChildren = {
   PerfilRoute: PerfilRoute,
   RecompensasRoute: RecompensasRoute,
   SonoRoute: SonoRoute,
+  SugestoesRoute: SugestoesRoute,
   TarefasRoute: TarefasRoute,
   TreinosRoute: TreinosRoute,
 }
