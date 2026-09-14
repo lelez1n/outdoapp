@@ -1,8 +1,8 @@
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowRight, Eye, EyeOff, LockKeyhole, Mail, MessageCircle } from "lucide-react";
+import { ArrowRight, Eye, EyeOff, LoaderCircle, LockKeyhole, Mail, MessageCircle } from "lucide-react";
 import outdoLogoAsset from "@/assets/outdo-logo.png.asset.json";
-import { grantAccess } from "@/lib/access-guard";
+import { getCurrentEntitlements, supabase } from "@/lib/supabase";
 
 const outdoLogo = outdoLogoAsset.url;
 const SUPPORT_URL =
@@ -13,10 +13,7 @@ export const Route = createFileRoute("/acesso")({
   head: () => ({
     meta: [
       { title: "Acesso — Outdo" },
-      {
-        name: "description",
-        content: "Entre no Outdo usando o mesmo e-mail informado na compra.",
-      },
+      { name: "description", content: "Entre no Outdo usando o mesmo e-mail informado na compra." },
       { name: "robots", content: "noindex,nofollow,noarchive" },
     ],
   }),
@@ -31,6 +28,8 @@ function AccessPage() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     document.body.classList.add("overflow-hidden");
@@ -38,7 +37,7 @@ function AccessPage() {
   }, []);
 
   const valid = useMemo(() => {
-    if (!email.includes("@") || password.length < 6) return false;
+    if (!email.includes("@") || password.length < 8) return false;
     if (mode === "first" && password !== confirmPassword) return false;
     return true;
   }, [confirmPassword, email, mode, password]);
@@ -48,18 +47,75 @@ function AccessPage() {
     setPassword("");
     setConfirmPassword("");
     setMessage(null);
+    setErrorMessage(null);
   };
 
-  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (!valid) return;
+  const finishAuthenticatedAccess = async () => {
+    const access = await getCurrentEntitlements();
+    if (!access.app) {
+      await supabase.auth.signOut();
+      setErrorMessage("Este e-mail não possui uma compra ativa do Outdo.");
+      return false;
+    }
+    await router.navigate({ to: "/", replace: true });
+    return true;
+  };
 
-    // Quando o backend real da LastLink estiver conectado, essa validação
-    // será substituída pela verificação de e-mail + senha no servidor.
-    // Por enquanto, o acesso é concedido localmente e a página de acesso
-    // não pode ser pulada: __root.tsx redireciona quem tentar burlar.
-    grantAccess();
-    void router.navigate({ to: "/", replace: true });
+  const handleFirstAccess = async () => {
+    const normalizedEmail = email.trim().toLowerCase();
+    const response = await fetch("/api/access/check", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: normalizedEmail }),
+    });
+    const check = (await response.json()) as { eligible?: boolean; error?: string };
+    if (!response.ok) throw new Error(check.error || "Não foi possível validar sua compra agora.");
+    if (!check.eligible) {
+      setErrorMessage("Não encontramos uma compra ativa com este e-mail. Confira se é o mesmo usado na LastLink.");
+      return;
+    }
+
+    const { data, error } = await supabase.auth.signUp({
+      email: normalizedEmail,
+      password,
+      options: { emailRedirectTo: "https://outdoapp.site" },
+    });
+    if (error) throw error;
+
+    if (data.session) {
+      await finishAuthenticatedAccess();
+      return;
+    }
+
+    setMessage("Compra confirmada. Enviamos a confirmação para seu e-mail. Depois de confirmar, volte aqui e entre com a senha que acabou de criar.");
+    setMode("login");
+    setPassword("");
+    setConfirmPassword("");
+  };
+
+  const handleLogin = async () => {
+    const { error } = await supabase.auth.signInWithPassword({
+      email: email.trim().toLowerCase(),
+      password,
+    });
+    if (error) throw new Error("E-mail ou senha incorretos.");
+    await finishAuthenticatedAccess();
+  };
+
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!valid || loading) return;
+    setLoading(true);
+    setMessage(null);
+    setErrorMessage(null);
+    try {
+      if (mode === "first") await handleFirstAccess();
+      else await handleLogin();
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : "Não foi possível concluir o acesso.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -87,38 +143,20 @@ function AccessPage() {
           </div>
 
           <div className="mt-6 flex rounded-2xl border border-border/70 bg-secondary/70 p-1">
-            <button
-              type="button"
-              onClick={() => switchMode("first")}
-              className={`flex-1 rounded-xl px-3 py-2.5 text-xs font-bold transition-[background-color,color,box-shadow] duration-100 ${mode === "first" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground"}`}
-            >
+            <button type="button" onClick={() => switchMode("first")} className={`flex-1 rounded-xl px-3 py-2.5 text-xs font-bold transition-[background-color,color,box-shadow] duration-100 ${mode === "first" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground"}`}>
               Primeiro acesso
             </button>
-            <button
-              type="button"
-              onClick={() => switchMode("login")}
-              className={`flex-1 rounded-xl px-3 py-2.5 text-xs font-bold transition-[background-color,color,box-shadow] duration-100 ${mode === "login" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground"}`}
-            >
+            <button type="button" onClick={() => switchMode("login")} className={`flex-1 rounded-xl px-3 py-2.5 text-xs font-bold transition-[background-color,color,box-shadow] duration-100 ${mode === "login" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground"}`}>
               Já tenho senha
             </button>
           </div>
 
-          <form
-            className="mt-5 space-y-3.5"
-            onSubmit={handleSubmit}
-          >
+          <form className="mt-5 space-y-3.5" onSubmit={handleSubmit}>
             <label className="block">
               <span className="mb-1.5 block text-[10px] font-bold tracking-[0.02em] text-muted-foreground">E-mail da compra</span>
               <span className="flex items-center gap-3 rounded-2xl border border-border bg-input px-3.5 transition-colors focus-within:border-primary/65">
                 <Mail className="h-4 w-4 shrink-0 text-primary" />
-                <input
-                  type="email"
-                  autoComplete="email"
-                  value={email}
-                  onChange={(event) => setEmail(event.target.value)}
-                  placeholder="seu@email.com"
-                  className="h-12 min-w-0 flex-1 bg-transparent text-sm font-medium outline-none placeholder:font-normal placeholder:text-muted-foreground/50"
-                />
+                <input type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="seu@email.com" className="h-12 min-w-0 flex-1 bg-transparent text-sm font-medium outline-none placeholder:font-normal placeholder:text-muted-foreground/50" />
               </span>
             </label>
 
@@ -126,20 +164,8 @@ function AccessPage() {
               <span className="mb-1.5 block text-[10px] font-bold tracking-[0.02em] text-muted-foreground">Senha</span>
               <span className="flex items-center gap-3 rounded-2xl border border-border bg-input px-3.5 transition-colors focus-within:border-primary/65">
                 <LockKeyhole className="h-4 w-4 shrink-0 text-primary" />
-                <input
-                  type={showPassword ? "text" : "password"}
-                  autoComplete={mode === "first" ? "new-password" : "current-password"}
-                  value={password}
-                  onChange={(event) => setPassword(event.target.value)}
-                  placeholder={mode === "first" ? "Crie uma senha" : "Sua senha"}
-                  className="h-12 min-w-0 flex-1 bg-transparent text-sm font-medium outline-none placeholder:font-normal placeholder:text-muted-foreground/50"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((value) => !value)}
-                  className="grid h-9 w-9 place-items-center rounded-xl text-muted-foreground active:bg-secondary"
-                  aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
-                >
+                <input type={showPassword ? "text" : "password"} autoComplete={mode === "first" ? "new-password" : "current-password"} value={password} onChange={(event) => setPassword(event.target.value)} placeholder={mode === "first" ? "Crie uma senha com 8+ caracteres" : "Sua senha"} className="h-12 min-w-0 flex-1 bg-transparent text-sm font-medium outline-none placeholder:font-normal placeholder:text-muted-foreground/50" />
+                <button type="button" onClick={() => setShowPassword((value) => !value)} className="grid h-9 w-9 place-items-center rounded-xl text-muted-foreground active:bg-secondary" aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}>
                   {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
               </span>
@@ -150,42 +176,23 @@ function AccessPage() {
                 <span className="mb-1.5 block text-[10px] font-bold tracking-[0.02em] text-muted-foreground">Confirmar senha</span>
                 <span className="flex items-center gap-3 rounded-2xl border border-border bg-input px-3.5 transition-colors focus-within:border-primary/65">
                   <LockKeyhole className="h-4 w-4 shrink-0 text-primary" />
-                  <input
-                    type={showPassword ? "text" : "password"}
-                    autoComplete="new-password"
-                    value={confirmPassword}
-                    onChange={(event) => setConfirmPassword(event.target.value)}
-                    placeholder="Repita a senha"
-                    className="h-12 min-w-0 flex-1 bg-transparent text-sm font-medium outline-none placeholder:font-normal placeholder:text-muted-foreground/50"
-                  />
+                  <input type={showPassword ? "text" : "password"} autoComplete="new-password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} placeholder="Repita a senha" className="h-12 min-w-0 flex-1 bg-transparent text-sm font-medium outline-none placeholder:font-normal placeholder:text-muted-foreground/50" />
                 </span>
               </label>
             ) : null}
 
-            <button
-              type="submit"
-              disabled={!valid}
-              className="outdo-primary-button mt-2 flex w-full items-center justify-between rounded-2xl px-4 py-3.5 text-sm disabled:cursor-not-allowed disabled:opacity-35"
-            >
-              <span>{mode === "first" ? "Validar acesso" : "Entrar"}</span>
-              <ArrowRight className="h-4 w-4" />
+            <button type="submit" disabled={!valid || loading} className="outdo-primary-button mt-2 flex w-full items-center justify-between rounded-2xl px-4 py-3.5 text-sm disabled:cursor-not-allowed disabled:opacity-35">
+              <span>{loading ? "Validando..." : mode === "first" ? "Validar acesso" : "Entrar"}</span>
+              {loading ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <ArrowRight className="h-4 w-4" />}
             </button>
           </form>
 
-          {message ? (
-            <p aria-live="polite" className="mt-4 rounded-2xl border border-primary/15 bg-primary/[0.045] p-3 text-xs leading-relaxed text-muted-foreground">
-              {message}
-            </p>
-          ) : null}
+          {message ? <p aria-live="polite" className="mt-4 rounded-2xl border border-primary/15 bg-primary/[0.045] p-3 text-xs leading-relaxed text-muted-foreground">{message}</p> : null}
+          {errorMessage ? <p aria-live="polite" className="mt-4 rounded-2xl border border-destructive/25 bg-destructive/[0.06] p-3 text-xs leading-relaxed text-destructive">{errorMessage}</p> : null}
 
           <div className="mt-6 border-t border-border pt-4 text-center">
             <p className="text-[11px] text-muted-foreground">Comprou e não conseguiu entrar?</p>
-            <a
-              href={SUPPORT_URL}
-              target="_blank"
-              rel="noreferrer"
-              className="mt-2 inline-flex items-center justify-center gap-2 rounded-xl border border-border bg-secondary/70 px-4 py-2.5 text-xs font-bold transition-colors hover:border-primary/35 hover:text-primary"
-            >
+            <a href={SUPPORT_URL} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center justify-center gap-2 rounded-xl border border-border bg-secondary/70 px-4 py-2.5 text-xs font-bold transition-colors hover:border-primary/35 hover:text-primary">
               <MessageCircle className="h-4 w-4" />
               Fale com o suporte
             </a>
