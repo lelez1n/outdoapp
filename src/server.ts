@@ -74,7 +74,9 @@ async function maybeHandleMealAnalysis(request: Request, env: unknown): Promise<
   if (!body.image?.startsWith("data:image/")) return json({ error: "Imagem inválida." }, 400);
   if (body.image.length > 5_500_000) return json({ error: "Imagem muito grande. Envie uma foto menor." }, 413);
 
-  const runtimeEnv = (env ?? (globalThis as typeof globalThis & { process?: { env?: RuntimeEnv } }).process?.env ?? {}) as RuntimeEnv;
+  const processEnv = (globalThis as typeof globalThis & { process?: { env?: RuntimeEnv } }).process?.env ?? {};
+  const providedEnv = env && typeof env === "object" ? env as RuntimeEnv : {};
+  const runtimeEnv: RuntimeEnv = { ...processEnv, ...providedEnv };
   const apiKey = runtimeEnv.OPENAI_API_KEY;
   if (!apiKey) return json({ error: "A análise por foto ainda não está conectada no servidor." }, 503);
 
