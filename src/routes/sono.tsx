@@ -27,7 +27,11 @@ type SleepEntry = {
 };
 type SleepLog = Record<string, SleepEntry>;
 
-const qualities: Quality[] = ["Ruim", "Regular", "Boa"];
+const qualities: { value: Quality; label: string }[] = [
+  { value: "Ruim", label: "Ruim" },
+  { value: "Regular", label: "Regular" },
+  { value: "Boa", label: "Bem" },
+];
 
 function timeToMinutes(value: string) {
   const [h, m] = value.split(":").map(Number);
@@ -47,11 +51,19 @@ function formatDuration(total: number) {
   return `${h}h ${String(m).padStart(2, "0")}min`;
 }
 
+function durationSignal(totalMinutes: number) {
+  const hours = totalMinutes / 60;
+  if (hours < 5) return { color: "#EF5350", label: "Ruim", detail: "4h ou menos" };
+  if (hours < 7) return { color: "#F2B84B", label: "Regular", detail: "5 a 6h" };
+  if (hours < 9) return { color: "#43C776", label: "Bom", detail: "7 a 8h" };
+  return { color: "#6FCF83", label: "Bom, por vezes ruim", detail: "9h ou mais" };
+}
+
 function sleepSignal(entry?: SleepEntry) {
   if (!entry) return { color: "#5E626B", label: "—" };
   if (entry.quality === "Ruim") return { color: "#EF5350", label: "ruim" };
   if (entry.quality === "Regular") return { color: "#F2B84B", label: "regular" };
-  return { color: "#43C776", label: "boa" };
+  return { color: "#43C776", label: "bem" };
 }
 
 function Sono() {
@@ -63,6 +75,7 @@ function Sono() {
 
   const today = todayKey();
   const minutes = useMemo(() => sleepMinutes(bedtime, wake), [bedtime, wake]);
+  const automaticQuality = durationSignal(minutes);
   const weekStart = startOfWeek();
   const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
 
@@ -84,7 +97,7 @@ function Sono() {
   const sleepPoints = weekEntries.map((entry) => {
     const signal = sleepSignal(entry);
     return {
-      value: entry ? Math.min(1, entry.minutes / (9 * 60)) : 0,
+      value: entry ? Math.min(1, entry.minutes / (10 * 60)) : 0,
       color: signal.color,
       label: entry ? `${(entry.minutes / 60).toFixed(1)}h` : signal.label,
     };
@@ -100,18 +113,13 @@ function Sono() {
 
   return (
     <Screen>
-      <ScreenHeader
-        eyebrow="RECUPERAÇÃO"
-        title="Sono"
-        subtitle="Registre sua noite e transforme cansaço em um padrão que você consegue enxergar e ajustar."
-      />
+      <ScreenHeader eyebrow="SLEEP / RECOVERY" title="Sono" />
 
       <section className="gold-card mt-6 p-4 sm:p-5">
         <div className="flex items-center justify-between gap-4">
           <div>
             <p className="outdo-eyebrow">NOITE DE HOJE</p>
             <h2 className="mt-2 font-display text-3xl font-bold">{formatDuration(minutes)}</h2>
-            <p className="mt-1 text-sm text-muted-foreground">tempo calculado entre deitar e acordar</p>
           </div>
           <div className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl border border-primary/25 bg-primary/10 text-primary">
             <MoonStar className="h-6 w-6" />
@@ -120,54 +128,65 @@ function Sono() {
 
         <div className="mt-5 grid grid-cols-2 gap-2">
           <label className="rounded-2xl border border-border bg-background/60 p-3">
-            <span className="flex items-center gap-2 text-[10px] font-semibold tracking-[0.14em] text-muted-foreground uppercase">
+            <span className="flex items-center gap-2 text-[10px] font-semibold tracking-[0.1em] text-muted-foreground uppercase">
               <MoonStar className="h-3.5 w-3.5" /> Deitei
             </span>
             <input
               type="time"
               value={bedtime}
-              onChange={(e) => {
-                setBedtime(e.target.value);
+              onChange={(event) => {
+                setBedtime(event.target.value);
                 setSaved(false);
               }}
-              className="mt-2 w-full bg-transparent font-display text-2xl font-bold outline-none"
+              className="mt-2 w-full bg-transparent font-sans text-xl font-semibold tracking-[-0.02em] tabular-nums outline-none"
             />
           </label>
 
           <label className="rounded-2xl border border-border bg-background/60 p-3">
-            <span className="flex items-center gap-2 text-[10px] font-semibold tracking-[0.14em] text-muted-foreground uppercase">
+            <span className="flex items-center gap-2 text-[10px] font-semibold tracking-[0.1em] text-muted-foreground uppercase">
               <Sunrise className="h-3.5 w-3.5" /> Acordei
             </span>
             <input
               type="time"
               value={wake}
-              onChange={(e) => {
-                setWake(e.target.value);
+              onChange={(event) => {
+                setWake(event.target.value);
                 setSaved(false);
               }}
-              className="mt-2 w-full bg-transparent font-display text-2xl font-bold outline-none"
+              className="mt-2 w-full bg-transparent font-sans text-xl font-semibold tracking-[-0.02em] tabular-nums outline-none"
             />
           </label>
         </div>
 
+        <div className="mt-3 flex items-center justify-between gap-3 rounded-2xl border border-border bg-background/45 px-3.5 py-3">
+          <div>
+            <p className="text-[9px] font-semibold tracking-[0.1em] text-muted-foreground uppercase">Qualidade por duração</p>
+            <p className="mt-1 text-sm font-bold" style={{ color: automaticQuality.color }}>{automaticQuality.label}</p>
+          </div>
+          <span className="rounded-full border px-2.5 py-1 text-[9px] font-semibold" style={{ borderColor: `${automaticQuality.color}55`, color: automaticQuality.color, backgroundColor: `${automaticQuality.color}12` }}>{automaticQuality.detail}</span>
+        </div>
+
         <div className="mt-4">
-          <p className="text-[10px] font-semibold tracking-[0.14em] text-muted-foreground uppercase">Como você acordou?</p>
+          <div className="flex items-end justify-between gap-3">
+            <p className="text-[10px] font-semibold tracking-[0.1em] text-muted-foreground uppercase">Como você dormiu?</p>
+            <span className="text-[9px] text-muted-foreground/70">sua percepção</span>
+          </div>
           <div className="mt-2 grid grid-cols-3 gap-2">
             {qualities.map((item) => (
               <button
-                key={item}
+                key={item.value}
                 type="button"
                 onClick={() => {
-                  setQuality(item);
+                  setQuality(item.value);
                   setSaved(false);
                 }}
                 className={`rounded-xl border px-3 py-2.5 text-xs font-semibold transition-all ${
-                  quality === item
+                  quality === item.value
                     ? "border-primary bg-primary text-primary-foreground"
                     : "border-border bg-secondary text-muted-foreground"
                 }`}
               >
-                {item}
+                {item.label}
               </button>
             ))}
           </div>
@@ -207,13 +226,6 @@ function Sono() {
         <div className="mt-4">
           <WeeklyLineChart points={sleepPoints} labels={WEEKDAYS} ariaLabel="Padrão de sono da semana" />
         </div>
-      </section>
-
-      <section className="mt-5 rounded-2xl border border-primary/20 bg-primary/[0.055] p-4">
-        <p className="text-sm font-semibold">O objetivo aqui não é perfeição.</p>
-        <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-          É parar de adivinhar. Quando você registra a semana, fica muito mais fácil perceber quando sua rotina começou a sair do eixo.
-        </p>
       </section>
     </Screen>
   );
