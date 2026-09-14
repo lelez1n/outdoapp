@@ -37,7 +37,7 @@ const CHIPS = [
   "Registrar gasto de R$ 50 em Alimentação",
 ];
 
-const FINANCE_UPGRADE_URL = (import.meta.env.VITE_FINANCE_UPGRADE_URL as string | undefined)?.trim();
+const FINANCE_UPGRADE_URL = "https://lastlink.com/p/CA05E47C4/checkout-payment/";
 
 function Financas() {
   const access = useAccessState();
