@@ -9,6 +9,17 @@ type ServerEntry = {
 
 type RuntimeEnv = Record<string, string | undefined>;
 type MealRateEntry = { count: number; resetAt: number };
+type MealAnalysis = {
+  usable: boolean;
+  quality_reason: string;
+  name: string;
+  calories: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+  confidence: number;
+  foods: { name: string; grams: number }[];
+};
 
 const serverEntry = ((serverEntryModule as unknown as { default?: ServerEntry }).default ?? serverEntryModule) as ServerEntry;
 const mealRate = new Map<string, MealRateEntry>();
@@ -53,6 +64,30 @@ function sameOriginRequest(request: Request) {
   return true;
 }
 
+function normalizeMealAnalysis(input: MealAnalysis): MealAnalysis {
+  const protein = Math.max(0, Math.round(Number(input.protein) || 0));
+  const carbs = Math.max(0, Math.round(Number(input.carbs) || 0));
+  const fat = Math.max(0, Math.round(Number(input.fat) || 0));
+  const macroCalories = protein * 4 + carbs * 4 + fat * 9;
+  const reportedCalories = Math.max(0, Math.round(Number(input.calories) || 0));
+  const calorieGap = macroCalories ? Math.abs(reportedCalories - macroCalories) / macroCalories : 0;
+
+  return {
+    ...input,
+    calories: calorieGap > 0.18 ? macroCalories : reportedCalories,
+    protein,
+    carbs,
+    fat,
+    confidence: Math.max(0, Math.min(1, Number(input.confidence) || 0)),
+    foods: Array.isArray(input.foods)
+      ? input.foods.slice(0, 12).map((food) => ({
+          name: String(food.name || "Alimento").slice(0, 80),
+          grams: Math.max(0, Math.round(Number(food.grams) || 0)),
+        }))
+      : [],
+  };
+}
+
 async function maybeHandleMealAnalysis(request: Request, env: unknown): Promise<Response | null> {
   const url = new URL(request.url);
   if (request.method !== "POST" || url.pathname !== "/treinos") return null;
@@ -80,7 +115,7 @@ async function maybeHandleMealAnalysis(request: Request, env: unknown): Promise<
   const apiKey = runtimeEnv.OPENAI_API_KEY;
   if (!apiKey) return json({ error: "A análise por foto ainda não está conectada no servidor." }, 503);
 
-  const model = runtimeEnv.OPENAI_MEAL_MODEL || "gpt-5.6-luna";
+  const model = runtimeEnv.OPENAI_MEAL_MODEL || "gpt-5.6-terra";
 
   try {
     const response = await fetch("https://api.openai.com/v1/responses", {
@@ -91,8 +126,8 @@ async function maybeHandleMealAnalysis(request: Request, env: unknown): Promise<
       },
       body: JSON.stringify({
         model,
-        reasoning: { effort: "low" },
-        max_output_tokens: 1200,
+        reasoning: { effort: "medium" },
+        max_output_tokens: 1600,
         input: [
           {
             role: "user",
@@ -100,7 +135,7 @@ async function maybeHandleMealAnalysis(request: Request, env: unknown): Promise<
               {
                 type: "input_text",
                 text:
-                  "Você está estimando macros de uma refeição para um diário alimentar. Seja útil mesmo quando a foto não for perfeita. Marque usable=false SOMENTE quando a refeição estiver realmente impossível de identificar, por exemplo imagem quase toda escura, extremamente borrada, prato fora do quadro ou comida praticamente invisível. Se o prato e os alimentos principais estiverem visíveis, mesmo com alguma incerteza, marque usable=true e faça a melhor estimativa possível, reduzindo confidence quando necessário. Estime porções em gramas, calorias, proteína, carboidratos e gordura. Considere óleo, molhos e preparações apenas quando forem visualmente plausíveis. Não finja precisão e não rejeite uma foto apenas porque o peso exato não pode ser conhecido. O nome da refeição e quality_reason devem ser curtos e naturais em português.",
+                  "Analise esta foto como um estimador visual de refeição para diário alimentar. O objetivo é entregar a melhor aproximação prática possível, não procurar motivo para rejeitar a imagem. Marque usable=false SOMENTE se a comida realmente não puder ser identificada: foto quase toda escura, severamente borrada, refeição fora do quadro ou alimentos invisíveis. Se os principais alimentos estiverem reconhecíveis, marque usable=true mesmo sem saber o peso exato. Faça a análise em etapas internamente: identifique cada alimento e o método de preparo provável; estime a porção cozida em gramas usando área ocupada no prato, espessura, volume aparente, utensílios e tamanho típico de prato como referências visuais; aplique valores nutricionais plausíveis para aquela preparação; some proteína, carboidratos e gordura; depois confira se as calorias são coerentes com aproximadamente 4 kcal/g de proteína, 4 kcal/g de carboidrato e 9 kcal/g de gordura. Evite erros grosseiros, especialmente em fontes claras de proteína como carnes, ovos e laticínios. Considere óleo, molhos e fritura quando visualmente plausíveis, sem inventar quantidades excessivas. Quando houver dúvida entre duas porções, use o ponto médio e reduza confidence. Não rejeite a foto só porque há incerteza de 20 a 30 gramas. quality_reason deve explicar brevemente a confiança da estimativa, e name deve ser curto e natural em português.",
               },
               { type: "input_image", image_url: body.image, detail: "high" },
             ],
@@ -154,7 +189,8 @@ async function maybeHandleMealAnalysis(request: Request, env: unknown): Promise<
       payload.output?.flatMap((item: any) => item.content ?? []).find((item: any) => item.type === "output_text")?.text;
 
     if (!outputText) return json({ error: "A análise voltou sem resultado." }, 502);
-    return json(JSON.parse(outputText));
+    const analysis = normalizeMealAnalysis(JSON.parse(outputText) as MealAnalysis);
+    return json(analysis);
   } catch (error) {
     console.error("Meal analysis failed", error);
     return json({ error: "Não foi possível analisar essa foto." }, 500);
