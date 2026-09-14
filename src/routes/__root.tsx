@@ -23,10 +23,7 @@ function NotFoundComponent() {
         <h2 className="mt-4 text-xl font-semibold text-foreground">Página não encontrada</h2>
         <p className="mt-2 text-sm text-muted-foreground">Essa página não existe ou foi movida.</p>
         <div className="mt-6">
-          <Link
-            to="/"
-            className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
-          >
+          <Link to="/" className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">
             Voltar ao início
           </Link>
         </div>
@@ -53,14 +50,11 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
               router.invalidate();
               reset();
             }}
-            className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+            className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
           >
             Tentar novamente
           </button>
-          <a
-            href="/"
-            className="inline-flex items-center justify-center rounded-md border border-input bg-background px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent"
-          >
+          <a href="/" className="inline-flex items-center justify-center rounded-md border border-input bg-background px-4 py-2 text-sm font-medium text-foreground">
             Voltar ao início
           </a>
         </div>
@@ -82,12 +76,6 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     ],
     links: [
       { rel: "stylesheet", href: appCss },
-      { rel: "preconnect", href: "https://fonts.googleapis.com" },
-      { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
-      {
-        rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Sora:wght@600;700;800&display=swap",
-      },
       { rel: "manifest", href: "/manifest.webmanifest" },
       { rel: "icon", type: "image/png", href: "/favicon.png" },
       { rel: "apple-touch-icon", href: "/favicon.png" },
@@ -144,29 +132,15 @@ function RootComponent() {
   useEffect(() => {
     if (pathname === "/acesso") return;
 
-    const primary = ["/tarefas", "/foco", "/treinos"] as const;
-    const secondary = ["/metas", "/financas", "/sono", "/mapa", "/perfil", "/recompensas"] as const;
+    // Pré-carrega apenas as telas da barra principal depois que a tela atual já apareceu.
+    // O restante continua usando preload por intenção, evitando disputar rede/CPU no celular.
+    const timer = window.setTimeout(() => {
+      (["/tarefas", "/foco", "/treinos"] as const).forEach((to) => {
+        void router.preloadRoute({ to } as any);
+      });
+    }, 350);
 
-    const warmPrimary = window.setTimeout(() => {
-      primary.forEach((to) => void router.preloadRoute({ to } as any));
-    }, 70);
-
-    const runSecondary = () => secondary.forEach((to) => void router.preloadRoute({ to } as any));
-    let idleId: number | undefined;
-    let fallbackId: number | undefined;
-
-    const w = window as any;
-    if (typeof w.requestIdleCallback === "function") {
-      idleId = w.requestIdleCallback(runSecondary, { timeout: 1100 });
-    } else {
-      fallbackId = window.setTimeout(runSecondary, 650);
-    }
-
-    return () => {
-      window.clearTimeout(warmPrimary);
-      if (fallbackId) window.clearTimeout(fallbackId);
-      if (idleId && "cancelIdleCallback" in window) (window as any).cancelIdleCallback(idleId);
-    };
+    return () => window.clearTimeout(timer);
   }, [pathname, router]);
 
   const publicScreen = pathname === "/acesso";
