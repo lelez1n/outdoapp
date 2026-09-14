@@ -75,7 +75,7 @@ function AccessPage() {
         <section className="pt-2 lg:pr-14">
           <div className="flex items-center gap-3">
             <div className="outdo-mark-shell grid h-11 w-11 place-items-center text-primary">
-              <OutdoMark className="h-7 w-7" />
+              <img src={outdoLogo} alt="Logo Outdo" className="h-8 w-8 object-contain" />
             </div>
             <div>
               <p className="font-display text-sm font-extrabold tracking-[0.18em]">OUTDO</p>

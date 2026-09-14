@@ -155,8 +155,9 @@ function RootComponent() {
     let idleId: number | undefined;
     let fallbackId: number | undefined;
 
-    if ("requestIdleCallback" in window) {
-      idleId = (window as any).requestIdleCallback(runSecondary, { timeout: 1100 });
+    const w = window as any;
+    if (typeof w.requestIdleCallback === "function") {
+      idleId = w.requestIdleCallback(runSecondary, { timeout: 1100 });
     } else {
       fallbackId = window.setTimeout(runSecondary, 650);
     }
