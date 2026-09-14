@@ -1,7 +1,8 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { createFileRoute, useRouter } from "@tanstack/react-router";
+import { useEffect, useMemo, useState } from "react";
 import { ArrowRight, Eye, EyeOff, LockKeyhole, Mail, MessageCircle } from "lucide-react";
 import outdoLogoAsset from "@/assets/outdo-logo.png.asset.json";
+import { grantAccess } from "@/lib/access-guard";
 
 const outdoLogo = outdoLogoAsset.url;
 const SUPPORT_URL =
