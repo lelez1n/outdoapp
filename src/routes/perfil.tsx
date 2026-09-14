@@ -18,7 +18,7 @@ import {
 import { Screen, ScreenHeader } from "@/components/Screen";
 import { ProfilePhotoEditor } from "@/components/ProfilePhotoEditor";
 import { useStored } from "@/lib/store";
-import { revokeAccess } from "@/lib/access-guard";
+import { signOutAccess } from "@/lib/access-guard";
 import {
   ACCENT_PRESETS,
   DEFAULT_ACCENT,
@@ -249,7 +249,7 @@ function Perfil() {
       <button
         type="button"
         onClick={() => {
-          revokeAccess();
+          void signOutAccess();
           window.location.href = "/acesso";
         }}
         className="mt-3 grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-2xl border border-destructive/20 bg-destructive/5 p-4 text-left text-destructive"
