@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Pause, Play, Plus, RotateCcw, TimerReset, Trash2 } from "lucide-react";
 import { Screen, ScreenHeader } from "@/components/Screen";
+import { WeeklyLineChart } from "@/components/WeeklyLineChart";
 import { WEEKDAYS, addDays, startOfWeek, todayKey, useStored } from "@/lib/store";
 
 export const Route = createFileRoute("/foco")({
@@ -42,7 +43,15 @@ function Foco() {
   const days = Array.from({ length: 7 }, (_, index) => addDays(weekStart, index));
   const weekData = days.map((day) => log[todayKey(day)] ?? { sessions: 0, minutes: 0 });
   const weekMinutes = weekData.reduce((sum, day) => sum + day.minutes, 0);
-  const maxDay = Math.max(60, ...weekData.map((day) => day.minutes));
+  const maxDay = Math.max(90, ...weekData.map((day) => day.minutes));
+  const focusPoints = weekData.map((day) => {
+    const signal = focusSignal(day.minutes);
+    return {
+      value: day.minutes / maxDay,
+      color: signal.color,
+      label: day.minutes ? `${day.minutes}m` : "—",
+    };
+  });
 
   useEffect(() => {
     if (!running || seconds <= 0) return;
@@ -147,19 +156,12 @@ function Foco() {
       </section>
 
       <section className="card-surface mt-5 p-4">
-        <div className="flex items-center justify-between gap-3"><h2 className="font-display text-lg font-extrabold">Tempo protegido</h2><span className="text-[10px] text-muted-foreground">7 dias</span></div>
-        <div className="mt-5 grid grid-cols-7 gap-1.5">
-          {weekData.map((day, index) => {
-            const height = day.minutes ? Math.max(12, (day.minutes / maxDay) * 100) : 7;
-            const signal = focusSignal(day.minutes);
-            return (
-              <div key={index} className="text-center">
-                <div className="flex h-28 items-end overflow-hidden rounded-lg bg-secondary/70"><div className="w-full transition-[height] duration-150" style={{ height: `${height}%`, backgroundColor: signal.color }} /></div>
-                <p className="mt-2 text-[9px] text-muted-foreground">{WEEKDAYS[index]}</p>
-                <p className="mt-0.5 text-[8px] font-semibold" style={{ color: signal.color }}>{signal.label}</p>
-              </div>
-            );
-          })}
+        <div className="flex items-center justify-between gap-3">
+          <div><p className="outdo-eyebrow">DESEMPENHO</p><h2 className="mt-1 font-display text-lg font-extrabold">Tempo protegido</h2></div>
+          <span className="text-[10px] text-muted-foreground">7 dias</span>
+        </div>
+        <div className="mt-4">
+          <WeeklyLineChart points={focusPoints} labels={WEEKDAYS} ariaLabel="Tempo de foco nos últimos sete dias" />
         </div>
       </section>
     </Screen>
