@@ -14,6 +14,8 @@ import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { applyAppearance, getStoredAppearance } from "../lib/appearance";
 import { BottomNav } from "../components/BottomNav";
+import { enforceOfficialDomain } from "../lib/domain-guard";
+import { hasAccess } from "../lib/access-guard";
 
 function NotFoundComponent() {
   return (
@@ -107,6 +109,10 @@ function RootComponent() {
   const pathname = useLocation({ select: (location) => location.pathname });
 
   useEffect(() => {
+    enforceOfficialDomain();
+  }, []);
+
+  useEffect(() => {
     const syncAppearance = () => {
       const { mode, accent } = getStoredAppearance();
       applyAppearance(mode, accent);
@@ -130,6 +136,23 @@ function RootComponent() {
   }, []);
 
   useEffect(() => {
+    if (typeof window === "undefined") return;
+
+    const publicScreen = pathname === "/acesso";
+    const accessGranted = hasAccess();
+
+    if (!publicScreen && !accessGranted) {
+      // Não deixa entrar em nenhuma tela interna sem passar pelo acesso.
+      void router.navigate({ to: "/acesso", replace: true });
+      return;
+    }
+
+    if (publicScreen && accessGranted) {
+      // Já passou pelo acesso: manda direto para o início.
+      void router.navigate({ to: "/", replace: true });
+      return;
+    }
+
     if (pathname === "/acesso") return;
 
     // Pré-carrega apenas as telas da barra principal depois que a tela atual já apareceu.

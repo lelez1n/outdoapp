@@ -18,6 +18,7 @@ import {
 import { Screen, ScreenHeader } from "@/components/Screen";
 import { ProfilePhotoEditor } from "@/components/ProfilePhotoEditor";
 import { useStored } from "@/lib/store";
+import { revokeAccess } from "@/lib/access-guard";
 import {
   ACCENT_PRESETS,
   DEFAULT_ACCENT,
@@ -245,7 +246,14 @@ function Perfil() {
         <ChevronRight className="h-4 w-4 text-muted-foreground" />
       </button>
 
-      <button type="button" className="mt-3 grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-2xl border border-destructive/20 bg-destructive/5 p-4 text-left text-destructive">
+      <button
+        type="button"
+        onClick={() => {
+          revokeAccess();
+          window.location.href = "/acesso";
+        }}
+        className="mt-3 grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-2xl border border-destructive/20 bg-destructive/5 p-4 text-left text-destructive"
+      >
         <LogOut className="h-5 w-5" />
         <span className="text-sm font-semibold">Sair</span>
         <ChevronRight className="h-4 w-4" />

@@ -1,7 +1,8 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { createFileRoute, useRouter } from "@tanstack/react-router";
+import { useEffect, useMemo, useState } from "react";
 import { ArrowRight, Eye, EyeOff, LockKeyhole, Mail, MessageCircle } from "lucide-react";
 import outdoLogoAsset from "@/assets/outdo-logo.png.asset.json";
+import { grantAccess } from "@/lib/access-guard";
 
 const outdoLogo = outdoLogoAsset.url;
 const SUPPORT_URL =
@@ -23,12 +24,18 @@ export const Route = createFileRoute("/acesso")({
 });
 
 function AccessPage() {
+  const router = useRouter();
   const [mode, setMode] = useState<"first" | "login">("first");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    document.body.classList.add("overflow-hidden");
+    return () => document.body.classList.remove("overflow-hidden");
+  }, []);
 
   const valid = useMemo(() => {
     if (!email.includes("@") || password.length < 6) return false;
@@ -41,6 +48,18 @@ function AccessPage() {
     setPassword("");
     setConfirmPassword("");
     setMessage(null);
+  };
+
+  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!valid) return;
+
+    // Quando o backend real da LastLink estiver conectado, essa validação
+    // será substituída pela verificação de e-mail + senha no servidor.
+    // Por enquanto, o acesso é concedido localmente e a página de acesso
+    // não pode ser pulada: __root.tsx redireciona quem tentar burlar.
+    grantAccess();
+    void router.navigate({ to: "/", replace: true });
   };
 
   return (
@@ -86,11 +105,7 @@ function AccessPage() {
 
           <form
             className="mt-5 space-y-3.5"
-            onSubmit={(event) => {
-              event.preventDefault();
-              if (!valid) return;
-              setMessage("A validação segura será concluída quando o banco de acessos da LastLink estiver conectado.");
-            }}
+            onSubmit={handleSubmit}
           >
             <label className="block">
               <span className="mb-1.5 block text-[10px] font-bold tracking-[0.02em] text-muted-foreground">E-mail da compra</span>
