@@ -1,5 +1,5 @@
 import "./lib/error-capture";
-
+import serverEntryModule from "@tanstack/react-start/server-entry";
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
 
@@ -7,19 +7,8 @@ type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
 };
 
-let serverEntryPromise: Promise<ServerEntry> | undefined;
+const serverEntry = (serverEntryModule as unknown as { default?: ServerEntry }).default ?? (serverEntryModule as unknown as ServerEntry);
 
-async function getServerEntry(): Promise<ServerEntry> {
-  if (!serverEntryPromise) {
-    serverEntryPromise = import("@tanstack/react-start/server-entry").then(
-      (m) => (m.default ?? m) as ServerEntry,
-    );
-  }
-  return serverEntryPromise;
-}
-
-// h3 swallows in-handler throws into a normal 500 Response with body
-// {"unhandled":true,"message":"HTTPError"} — try/catch alone never fires for those.
 async function normalizeCatastrophicSsrResponse(response: Response): Promise<Response> {
   if (response.status < 500) return response;
   const contentType = response.headers.get("content-type") ?? "";
@@ -44,12 +33,30 @@ function isH3SwallowedErrorBody(body: string): boolean {
   }
 }
 
+function withAssetCache(request: Request, response: Response) {
+  if (!response.ok) return response;
+  const url = new URL(request.url);
+  const isStaticAsset =
+    url.pathname.startsWith("/_build/") ||
+    /\.(?:js|css|png|jpg|jpeg|webp|svg|ico|woff2?|webmanifest)$/i.test(url.pathname);
+
+  if (!isStaticAsset) return response;
+
+  const headers = new Headers(response.headers);
+  headers.set("Cache-Control", "public, max-age=31536000, immutable");
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
+
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
-      const handler = await getServerEntry();
-      const response = await handler.fetch(request, env, ctx);
-      return await normalizeCatastrophicSsrResponse(response);
+      const response = await serverEntry.fetch(request, env, ctx);
+      const normalized = await normalizeCatastrophicSsrResponse(response);
+      return withAssetCache(request, normalized);
     } catch (error) {
       console.error(error);
       return new Response(renderErrorPage(), {
