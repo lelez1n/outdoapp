@@ -11,12 +11,33 @@ type WeeklyLineChartProps = {
 };
 
 const WIDTH = 700;
-const HEIGHT = 128;
-const PAD_X = 18;
-const PAD_Y = 15;
+const HEIGHT = 170;
+const PAD_X = 24;
+const PAD_Y = 22;
 
 function clamp(value: number) {
   return Math.max(0, Math.min(1, Number.isFinite(value) ? value : 0));
+}
+
+function smoothPath(coords: { x: number; y: number }[]) {
+  if (coords.length < 2) return "";
+  let path = `M ${coords[0]!.x} ${coords[0]!.y}`;
+
+  for (let index = 0; index < coords.length - 1; index++) {
+    const current = coords[index]!;
+    const next = coords[index + 1]!;
+    const previous = coords[index - 1] ?? current;
+    const afterNext = coords[index + 2] ?? next;
+
+    const control1X = current.x + (next.x - previous.x) / 6;
+    const control1Y = current.y + (next.y - previous.y) / 6;
+    const control2X = next.x - (afterNext.x - current.x) / 6;
+    const control2Y = next.y - (afterNext.y - current.y) / 6;
+
+    path += ` C ${control1X.toFixed(2)} ${control1Y.toFixed(2)}, ${control2X.toFixed(2)} ${control2Y.toFixed(2)}, ${next.x.toFixed(2)} ${next.y.toFixed(2)}`;
+  }
+
+  return path;
 }
 
 export function WeeklyLineChart({ points, labels, ariaLabel }: WeeklyLineChartProps) {
@@ -29,34 +50,48 @@ export function WeeklyLineChart({ points, labels, ariaLabel }: WeeklyLineChartPr
     color: point.color,
     label: point.label,
   }));
-  const path = coords.map((point, index) => `${index === 0 ? "M" : "L"}${point.x.toFixed(2)},${point.y.toFixed(2)}`).join(" ");
+  const path = smoothPath(coords);
+  const fillPath = `${path} L ${coords.at(-1)!.x} ${HEIGHT - 4} L ${coords[0]!.x} ${HEIGHT - 4} Z`;
+  const gradientId = `weekly-fill-${ariaLabel.replace(/[^a-z0-9]/gi, "").slice(0, 18)}`;
 
   return (
     <div role="img" aria-label={ariaLabel} className="w-full">
-      <div className="relative overflow-hidden rounded-2xl border border-border/80 bg-background/38 px-2 pt-3">
-        <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} className="block h-[126px] w-full overflow-visible" preserveAspectRatio="none" aria-hidden="true">
+      <div className="relative overflow-hidden rounded-[24px] border border-border/55 bg-[linear-gradient(180deg,color-mix(in_oklab,var(--color-card)_96%,var(--color-primary)_4%),color-mix(in_oklab,var(--color-background)_98%,var(--color-primary)_2%))] px-2.5 pt-3.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.025)]">
+        <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} className="block w-full" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+          <defs>
+            <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="var(--color-primary)" stopOpacity="0.13" />
+              <stop offset="72%" stopColor="var(--color-primary)" stopOpacity="0.025" />
+              <stop offset="100%" stopColor="var(--color-primary)" stopOpacity="0" />
+            </linearGradient>
+          </defs>
+
+          <path d={fillPath} fill={`url(#${gradientId})`} />
           <path
             d={path}
             fill="none"
-            stroke="var(--color-foreground)"
-            strokeOpacity="0.82"
-            strokeWidth="3.2"
+            stroke="color-mix(in oklab, var(--color-foreground) 86%, var(--color-primary) 14%)"
+            strokeOpacity="0.88"
+            strokeWidth="3"
             strokeLinecap="round"
             strokeLinejoin="round"
             vectorEffect="non-scaling-stroke"
           />
+
           {coords.map((point, index) => (
             <g key={index}>
-              <circle cx={point.x} cy={point.y} r="9" fill="var(--color-card)" vectorEffect="non-scaling-stroke" />
-              <circle cx={point.x} cy={point.y} r="5.6" fill={point.color} stroke="var(--color-foreground)" strokeOpacity="0.16" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
+              <circle cx={point.x} cy={point.y} r="13" fill={point.color} opacity="0.08" />
+              <circle cx={point.x} cy={point.y} r="7.2" fill="var(--color-card)" />
+              <circle cx={point.x} cy={point.y} r="5" fill={point.color} />
             </g>
           ))}
         </svg>
-        <div className="grid grid-cols-7 px-0.5 pb-3">
+
+        <div className="grid grid-cols-7 px-0.5 pb-3.5 pt-0.5">
           {labels.slice(0, 7).map((label, index) => (
             <div key={`${label}-${index}`} className="min-w-0 text-center">
-              <p className="truncate text-[9px] font-semibold tracking-[0.08em] text-muted-foreground uppercase">{label}</p>
-              {coords[index]?.label ? <p className="mt-0.5 truncate text-[8px] text-muted-foreground/70">{coords[index]?.label}</p> : null}
+              <p className="truncate text-[9px] font-semibold tracking-[0.055em] text-muted-foreground uppercase">{label}</p>
+              {coords[index]?.label ? <p className="mt-1 truncate text-[8px] font-medium text-muted-foreground/65">{coords[index]?.label}</p> : null}
             </div>
           ))}
         </div>
