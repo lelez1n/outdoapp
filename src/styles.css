@@ -38,80 +38,63 @@
 
 :root {
   --radius: 1rem;
-  --background: oklch(0.06 0 0);
-  --foreground: oklch(0.98 0 0);
-  --card: oklch(0.13 0 0);
-  --card-foreground: oklch(0.98 0 0);
-  --popover: oklch(0.13 0 0);
-  --popover-foreground: oklch(0.98 0 0);
-  --primary: oklch(0.98 0 0);
-  --primary-foreground: oklch(0.06 0 0);
-  --secondary: oklch(0.19 0 0);
-  --secondary-foreground: oklch(0.98 0 0);
-  --muted: oklch(0.17 0 0);
-  --muted-foreground: oklch(0.62 0 0);
-  --accent: oklch(0.22 0 0);
-  --accent-foreground: oklch(0.98 0 0);
+  --background: oklch(0.055 0.006 85);
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(0.105 0.008 85);
+  --card-foreground: oklch(0.985 0 0);
+  --popover: oklch(0.105 0.008 85);
+  --popover-foreground: oklch(0.985 0 0);
+  --primary: oklch(0.82 0.145 85);
+  --primary-foreground: oklch(0.08 0.008 85);
+  --secondary: oklch(0.155 0.008 85);
+  --secondary-foreground: oklch(0.985 0 0);
+  --muted: oklch(0.14 0.006 85);
+  --muted-foreground: oklch(0.68 0.012 85);
+  --accent: oklch(0.82 0.145 85);
+  --accent-foreground: oklch(0.08 0.008 85);
   --destructive: oklch(0.62 0.21 25);
   --destructive-foreground: oklch(0.98 0 0);
   --success: oklch(0.75 0.19 150);
   --warning: oklch(0.82 0.16 85);
-  --border: oklch(0.24 0 0);
-  --input: oklch(0.22 0 0);
-  --ring: oklch(0.7 0 0);
+  --border: oklch(0.235 0.012 85);
+  --input: oklch(0.155 0.008 85);
+  --ring: oklch(0.82 0.145 85);
 }
 
-/* Temas alternativos selecionáveis no Perfil */
+/* O produto trabalha com uma identidade fixa: preto, branco e dourado. */
 .theme-light {
-  --background: oklch(0.98 0 0);
-  --foreground: oklch(0.12 0 0);
+  --background: oklch(0.975 0.005 85);
+  --foreground: oklch(0.11 0.008 85);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.12 0 0);
+  --card-foreground: oklch(0.11 0.008 85);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.12 0 0);
-  --primary: oklch(0.12 0 0);
-  --primary-foreground: oklch(0.99 0 0);
-  --secondary: oklch(0.94 0 0);
-  --secondary-foreground: oklch(0.12 0 0);
-  --muted: oklch(0.95 0 0);
-  --muted-foreground: oklch(0.45 0 0);
-  --accent: oklch(0.92 0 0);
-  --accent-foreground: oklch(0.12 0 0);
-  --border: oklch(0.88 0 0);
-  --input: oklch(0.9 0 0);
-}
-
-.theme-ice {
-  --background: oklch(0.11 0.03 240);
-  --card: oklch(0.17 0.04 240);
-  --secondary: oklch(0.22 0.05 240);
-  --muted: oklch(0.2 0.04 240);
-  --accent: oklch(0.26 0.06 240);
-  --border: oklch(0.3 0.05 240);
-  --primary: oklch(0.85 0.13 220);
-  --primary-foreground: oklch(0.11 0.03 240);
-}
-
-.theme-violet {
-  --background: oklch(0.11 0.04 300);
-  --card: oklch(0.17 0.05 300);
-  --secondary: oklch(0.22 0.06 300);
-  --muted: oklch(0.2 0.05 300);
-  --accent: oklch(0.26 0.07 300);
-  --border: oklch(0.3 0.06 300);
-  --primary: oklch(0.78 0.16 300);
-  --primary-foreground: oklch(0.11 0.04 300);
+  --popover-foreground: oklch(0.11 0.008 85);
+  --primary: oklch(0.69 0.14 82);
+  --primary-foreground: oklch(0.08 0.008 85);
+  --secondary: oklch(0.935 0.008 85);
+  --secondary-foreground: oklch(0.12 0.008 85);
+  --muted: oklch(0.95 0.006 85);
+  --muted-foreground: oklch(0.46 0.012 85);
+  --accent: oklch(0.69 0.14 82);
+  --accent-foreground: oklch(0.08 0.008 85);
+  --border: oklch(0.87 0.015 85);
+  --input: oklch(0.94 0.008 85);
+  --ring: oklch(0.69 0.14 82);
 }
 
 .theme-gold {
-  --background: oklch(0.1 0.01 80);
-  --card: oklch(0.16 0.02 80);
-  --secondary: oklch(0.21 0.03 80);
-  --muted: oklch(0.19 0.02 80);
-  --accent: oklch(0.25 0.04 80);
-  --border: oklch(0.3 0.03 80);
-  --primary: oklch(0.83 0.14 85);
-  --primary-foreground: oklch(0.1 0.01 80);
+  --background: oklch(0.075 0.014 80);
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(0.13 0.022 80);
+  --card-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.18 0.028 80);
+  --muted: oklch(0.16 0.022 80);
+  --muted-foreground: oklch(0.7 0.02 80);
+  --accent: oklch(0.84 0.16 85);
+  --border: oklch(0.31 0.045 80);
+  --primary: oklch(0.84 0.16 85);
+  --primary-foreground: oklch(0.08 0.01 80);
+  --ring: oklch(0.84 0.16 85);
 }
 
 @layer base {
@@ -119,34 +102,78 @@
     border-color: var(--color-border);
   }
 
+  html {
+    background: var(--color-background);
+  }
+
   body {
-    background-color: var(--color-background);
+    min-height: 100vh;
+    background:
+      radial-gradient(circle at 50% -18%, color-mix(in oklab, var(--color-primary) 13%, transparent), transparent 34rem),
+      radial-gradient(circle at 105% 35%, color-mix(in oklab, var(--color-primary) 5%, transparent), transparent 30rem),
+      var(--color-background);
     color: var(--color-foreground);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  button,
+  a,
+  input,
+  textarea,
+  select {
+    -webkit-tap-highlight-color: transparent;
   }
 
   h1,
   h2,
   h3 {
     font-family: var(--font-display);
-    letter-spacing: -0.02em;
+    letter-spacing: -0.025em;
+  }
+
+  ::selection {
+    background: color-mix(in oklab, var(--color-primary) 42%, transparent);
+    color: var(--color-foreground);
   }
 }
 
 @utility screen-title {
   font-family: var(--font-display);
   font-weight: 700;
-  font-size: 1.9rem;
-  line-height: 1;
+  font-size: clamp(1.9rem, 6vw, 2.7rem);
+  line-height: 0.96;
   text-transform: uppercase;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.045em;
 }
 
 @utility card-surface {
-  background-color: var(--color-card);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-xl);
+  background:
+    linear-gradient(145deg, color-mix(in oklab, var(--color-card) 96%, white 4%), var(--color-card));
+  border: 1px solid color-mix(in oklab, var(--color-border) 82%, var(--color-primary) 18%);
+  border-radius: calc(var(--radius) + 8px);
+  box-shadow:
+    0 18px 60px rgba(0, 0, 0, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.025);
+}
+
+@utility gold-card {
+  background:
+    linear-gradient(145deg, color-mix(in oklab, var(--color-card) 92%, var(--color-primary) 8%), var(--color-card));
+  border: 1px solid color-mix(in oklab, var(--color-primary) 40%, var(--color-border));
+  border-radius: calc(var(--radius) + 8px);
+  box-shadow:
+    0 20px 65px rgba(0, 0, 0, 0.28),
+    0 0 38px color-mix(in oklab, var(--color-primary) 7%, transparent);
+}
+
+@utility outdo-eyebrow {
+  color: var(--color-primary);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
 }
 
 @utility no-scrollbar {
@@ -154,4 +181,19 @@
   &::-webkit-scrollbar {
     display: none;
   }
+}
+
+@keyframes soft-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.page-enter {
+  animation: soft-rise 280ms ease-out both;
 }
