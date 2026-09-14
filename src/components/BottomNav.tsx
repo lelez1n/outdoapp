@@ -1,7 +1,8 @@
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { X } from "lucide-react";
+import { LockKeyhole, X } from "lucide-react";
 import { OutdoGlyph, type OutdoGlyphName } from "@/components/OutdoBrand";
+import { useAccessState } from "@/lib/access-guard";
 
 const mainItems: { to: string; label: string; glyph: OutdoGlyphName; exact?: boolean }[] = [
   { to: "/", label: "Hoje", glyph: "today", exact: true },
@@ -22,6 +23,7 @@ const moreItems: { to: string; label: string; detail: string; glyph: OutdoGlyphN
 
 export function BottomNav() {
   const [open, setOpen] = useState(false);
+  const access = useAccessState();
 
   return (
     <>
@@ -52,22 +54,33 @@ export function BottomNav() {
             <div className="outdo-divider mb-3" />
 
             <div className="grid grid-cols-2 gap-2">
-              {moreItems.map(({ to, label, detail, glyph }, index) => (
-                <Link
-                  key={to}
-                  to={to as any}
-                  preload="intent"
-                  onClick={() => setOpen(false)}
-                  className="group relative overflow-hidden rounded-[4px_15px_15px_15px] border border-border bg-background/65 p-3.5 transition-[transform,border-color,background-color] duration-100 hover:border-primary/35 hover:bg-primary/5 active:scale-[0.985]"
-                >
-                  <span className="absolute right-2 top-2 font-mono text-[8px] text-muted-foreground/55">0{index + 1}</span>
-                  <div className="outdo-glyph-box h-9 w-9 text-primary">
-                    <OutdoGlyph name={glyph} className="h-4 w-4" />
-                  </div>
-                  <p className="mt-3 text-sm font-bold">{label}</p>
-                  <p className="mt-0.5 text-[10px] leading-snug text-muted-foreground">{detail}</p>
-                </Link>
-              ))}
+              {moreItems.map(({ to, label, detail, glyph }, index) => {
+                const previewOnly = to === "/financas" && access.ready && !access.finance_ai;
+                return (
+                  <Link
+                    key={to}
+                    to={to as any}
+                    preload="intent"
+                    onClick={() => setOpen(false)}
+                    className="group relative overflow-hidden rounded-[4px_15px_15px_15px] border border-border bg-background/65 p-3.5 transition-[transform,border-color,background-color] duration-100 hover:border-primary/35 hover:bg-primary/5 active:scale-[0.985]"
+                  >
+                    {previewOnly ? (
+                      <span className="absolute right-2 top-2 grid h-5 w-5 place-items-center rounded-full bg-primary/10 text-primary">
+                        <LockKeyhole className="h-3 w-3" />
+                      </span>
+                    ) : (
+                      <span className="absolute right-2 top-2 font-mono text-[8px] text-muted-foreground/55">0{index + 1}</span>
+                    )}
+                    <div className="outdo-glyph-box h-9 w-9 text-primary">
+                      <OutdoGlyph name={glyph} className="h-4 w-4" />
+                    </div>
+                    <p className="mt-3 text-sm font-bold">{label}</p>
+                    <p className="mt-0.5 text-[10px] leading-snug text-muted-foreground">
+                      {previewOnly ? "Prévia do módulo" : detail}
+                    </p>
+                  </Link>
+                );
+              })}
             </div>
           </div>
         </div>
