@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { OutdoGlyph, OutdoMark } from "@/components/OutdoBrand";
+import { OutdoGlyph } from "@/components/OutdoBrand";
+import outdoLogo from "@/assets/outdo-logo.png";
 
 export function Screen({ children }: { children: ReactNode }) {
   return (
@@ -7,7 +8,7 @@ export function Screen({ children }: { children: ReactNode }) {
       <div className="mb-7 flex items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <div className="outdo-mark-shell grid h-10 w-10 place-items-center text-primary">
-            <OutdoMark className="h-6 w-6" />
+            <img src={outdoLogo} alt="Logo Outdo" className="h-7 w-7 object-contain" />
           </div>
           <div className="leading-none">
             <p className="font-display text-[13px] font-extrabold tracking-[0.18em]">OUTDO</p>

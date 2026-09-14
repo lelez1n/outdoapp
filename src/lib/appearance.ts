@@ -74,7 +74,7 @@ export function applyAppearance(mode: AppearanceMode, accent: string) {
 
   root.classList.toggle("theme-light", resolved === "light");
   root.classList.remove("theme-gold", "theme-ice", "theme-violet");
-  root.dataset.appearance = resolved;
+  root.dataset["appearance"] = resolved;
   root.style.colorScheme = resolved;
   root.style.setProperty("--primary", color);
   root.style.setProperty("--primary-foreground", foreground);
