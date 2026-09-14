@@ -99,6 +99,7 @@ function RootComponent() {
   const pathname = useLocation({ select: (location) => location.pathname });
   const [accessReady, setAccessReady] = useState(false);
   const [accessAllowed, setAccessAllowed] = useState(false);
+  const [financeAllowed, setFinanceAllowed] = useState(false);
 
   useEffect(() => { enforceOfficialDomain(); }, []);
 
@@ -130,10 +131,13 @@ function RootComponent() {
       const access = await getAccessState();
       if (cancelled) return;
       setAccessAllowed(access.app);
+      setFinanceAllowed(access.finance_ai);
       setAccessReady(true);
 
       if (!publicScreen && !access.app) {
         void router.navigate({ to: "/acesso", replace: true });
+      } else if (pathname === "/financas" && access.app && !access.finance_ai) {
+        void router.navigate({ to: "/", replace: true });
       } else if (publicScreen && access.app) {
         void router.navigate({ to: "/", replace: true });
       }
@@ -156,7 +160,8 @@ function RootComponent() {
   }, [accessAllowed, pathname, router]);
 
   const publicScreen = pathname === "/acesso";
-  const canRender = publicScreen || (accessReady && accessAllowed);
+  const blockedFinance = pathname === "/financas" && accessReady && accessAllowed && !financeAllowed;
+  const canRender = publicScreen || (accessReady && accessAllowed && !blockedFinance);
 
   return (
     <QueryClientProvider client={queryClient}>
