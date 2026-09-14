@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Pause, Play, Plus, RotateCcw, TimerReset, Trash2, Zap } from "lucide-react";
+import { Pause, Play, Plus, RotateCcw, TimerReset, Trash2 } from "lucide-react";
 import { Screen, ScreenHeader } from "@/components/Screen";
 import { WEEKDAYS, addDays, startOfWeek, todayKey, useStored } from "@/lib/store";
 
@@ -22,7 +22,7 @@ function focusSignal(minutes: number) {
   if (minutes <= 0) return { color: "#5E626B", label: "sem registro" };
   if (minutes < 30) return { color: "#EF5350", label: "baixo" };
   if (minutes < 90) return { color: "#F2B84B", label: "regular" };
-  return { color: "#43C776", label: "forte" };
+  return { color: "#43C776", label: "bom" };
 }
 
 function Foco() {
@@ -88,80 +88,84 @@ function Foco() {
   };
 
   const status = useMemo(() => {
-    if (seconds === 0) return "Sessão concluída";
-    if (running) return "Agora é uma coisa só. O resto espera.";
-    if (seconds < totalSeconds) return "Pausado. Retome quando estiver pronto.";
-    return "Escolha o tempo que você quer proteger.";
+    if (seconds === 0) return "Concluída";
+    if (running) return "Em andamento";
+    if (seconds < totalSeconds) return "Pausada";
+    return "Pronta";
   }, [running, seconds, totalSeconds]);
 
   return (
     <Screen>
-      <ScreenHeader eyebrow="FOCUS / DEEP WORK" title="Foco" subtitle="Defina o bloco. Tire o resto da frente. Depois veja quanto tempo você realmente protegeu." />
+      <ScreenHeader eyebrow="FOCUS / SESSION" title="Foco" />
 
-      <section className="gold-card mt-6 p-4 sm:p-5">
+      <section className="gold-card mt-5 p-4 sm:p-5">
         <div className="flex items-center justify-between gap-3">
-          <div><p className="outdo-eyebrow">CURRENT SESSION / AGORA</p><p className="mt-1 text-xs text-muted-foreground">{status}</p></div>
+          <div>
+            <p className="text-xs font-semibold text-muted-foreground">Sessão atual</p>
+            <p className="mt-1 text-sm font-bold">{status}</p>
+          </div>
           <div className="outdo-glyph-box h-11 w-11 text-primary"><TimerReset className="h-5 w-5" /></div>
         </div>
 
         <div className="mt-5 flex justify-center">
-          <div className="relative grid h-64 w-64 place-items-center rounded-full p-[8px]" style={{ background: `conic-gradient(var(--color-primary) ${progress}%, var(--color-secondary) ${progress}% 100%)` }}>
-            <div className="grid h-full w-full place-items-center rounded-full border border-border bg-background">
-              <div className="text-center"><p className="font-display text-6xl font-extrabold tracking-[-0.06em] tabular-nums">{formatTime(seconds)}</p><p className="mt-3 font-mono text-[9px] font-semibold tracking-[0.2em] text-primary uppercase">no distractions / sem distrações</p></div>
+          <div className="relative grid h-56 w-56 place-items-center rounded-full p-[8px] sm:h-64 sm:w-64" style={{ background: `conic-gradient(var(--color-primary) ${progress}%, var(--color-secondary) ${progress}% 100%)` }}>
+            <div className="grid h-full w-full place-items-center rounded-full border border-border bg-background px-4 text-center">
+              <div className="min-w-0">
+                <p className="whitespace-nowrap font-display text-5xl font-extrabold tracking-[-0.055em] tabular-nums sm:text-6xl">{formatTime(seconds)}</p>
+                <p className="mt-3 text-[10px] font-semibold text-muted-foreground">sem distrações</p>
+              </div>
             </div>
           </div>
         </div>
 
         <div className="mt-5 flex flex-wrap gap-2">
           {savedPresets.map((minutes) => (
-            <div key={minutes} className={`flex items-center overflow-hidden rounded-[3px_11px_11px_11px] border ${duration === minutes ? "border-primary bg-primary text-primary-foreground" : "border-border bg-secondary text-muted-foreground"}`}>
-              <button type="button" disabled={running} onClick={() => selectPreset(minutes)} className="px-3 py-2.5 font-mono text-[10px] font-semibold disabled:opacity-50">{minutes} MIN</button>
+            <div key={minutes} className={`flex items-center overflow-hidden rounded-xl border ${duration === minutes ? "border-primary bg-primary text-primary-foreground" : "border-border bg-secondary text-muted-foreground"}`}>
+              <button type="button" disabled={running} onClick={() => selectPreset(minutes)} className="px-3 py-2.5 text-xs font-semibold disabled:opacity-50">{minutes} min</button>
               {![25, 50, 90].includes(minutes) ? <button type="button" disabled={running} onClick={() => removePreset(minutes)} className="grid h-8 w-8 place-items-center border-l border-current/15 opacity-70" aria-label={`Remover sessão de ${minutes} minutos`}><Trash2 className="h-3 w-3" /></button> : null}
             </div>
           ))}
         </div>
 
         <div className="mt-3 grid grid-cols-[1fr_auto] gap-2">
-          <input value={custom} onChange={(event) => setCustom(event.target.value.replace(/\D/g, ""))} inputMode="numeric" placeholder="Seu tempo em minutos" disabled={running} className="min-w-0 rounded-[3px_12px_12px_12px] border border-border bg-input px-4 py-3 text-sm outline-none focus:border-primary/60 disabled:opacity-50" />
-          <button type="button" onClick={addPreset} disabled={!custom || running} className="outdo-primary-button grid h-12 w-12 place-items-center disabled:opacity-40" aria-label="Salvar tempo personalizado"><Plus className="h-4 w-4" /></button>
+          <input value={custom} onChange={(event) => setCustom(event.target.value.replace(/\D/g, ""))} inputMode="numeric" placeholder="Tempo em minutos" disabled={running} className="min-w-0 rounded-xl border border-border bg-input px-4 py-3 text-sm outline-none focus:border-primary/60 disabled:opacity-50" />
+          <button type="button" onClick={addPreset} disabled={!custom || running} className="outdo-primary-button grid h-12 w-12 place-items-center rounded-xl disabled:opacity-40" aria-label="Salvar tempo personalizado"><Plus className="h-4 w-4" /></button>
         </div>
-        <p className="mt-2 font-mono text-[8px] tracking-[0.06em] text-muted-foreground uppercase">save preset / 1–240 min</p>
 
         <div className="mt-4 grid grid-cols-[1fr_auto] gap-2">
-          <button type="button" onClick={() => { if (seconds === 0) { setSeconds(duration * 60); finishedRef.current = false; } setRunning((value) => !value); }} className="outdo-primary-button flex items-center justify-center gap-2 py-3.5">
-            {running ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}{running ? "Pausar sessão" : seconds === 0 ? "Nova sessão" : "Iniciar sessão"}
+          <button type="button" onClick={() => { if (seconds === 0) { setSeconds(duration * 60); finishedRef.current = false; } setRunning((value) => !value); }} className="outdo-primary-button flex items-center justify-center gap-2 rounded-xl py-3.5">
+            {running ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}{running ? "Pausar" : seconds === 0 ? "Nova sessão" : "Iniciar"}
           </button>
-          <button type="button" onClick={reset} aria-label="Resetar cronômetro" className="grid h-12 w-12 place-items-center rounded-[3px_12px_12px_12px] border border-border bg-secondary text-muted-foreground active:scale-95"><RotateCcw className="h-4 w-4" /></button>
+          <button type="button" onClick={reset} aria-label="Resetar cronômetro" className="grid h-12 w-12 place-items-center rounded-xl border border-border bg-secondary text-muted-foreground active:scale-95"><RotateCcw className="h-4 w-4" /></button>
         </div>
       </section>
 
       <section className="mt-5 grid grid-cols-3 gap-2">
-        <Metric label="TODAY" value={String(todayStats.sessions)} sub="sessões" />
-        <Metric label="FOCUSED" value={String(todayStats.minutes)} sub="min hoje" />
-        <Metric label="WEEK" value={(weekMinutes / 60).toFixed(1)} sub="horas" />
+        <Metric label="Hoje" value={String(todayStats.sessions)} sub="sessões" />
+        <Metric label="Focado" value={String(todayStats.minutes)} sub="min" />
+        <Metric label="Semana" value={(weekMinutes / 60).toFixed(1)} sub="horas" />
       </section>
 
       <section className="card-surface mt-5 p-4">
-        <div className="flex items-center justify-between gap-3"><div><p className="outdo-eyebrow">FOCUS SIGNAL / 7D</p><h2 className="mt-1 font-display text-lg font-extrabold">Tempo protegido</h2></div><Zap className="h-5 w-5 text-primary" /></div>
+        <div className="flex items-center justify-between gap-3"><h2 className="font-display text-lg font-extrabold">Tempo protegido</h2><span className="text-[10px] text-muted-foreground">7 dias</span></div>
         <div className="mt-5 grid grid-cols-7 gap-1.5">
           {weekData.map((day, index) => {
             const height = day.minutes ? Math.max(12, (day.minutes / maxDay) * 100) : 7;
             const signal = focusSignal(day.minutes);
             return (
               <div key={index} className="text-center">
-                <div className="flex h-28 items-end overflow-hidden rounded-[2px_8px_8px_8px] bg-secondary/70"><div className="w-full transition-[height] duration-150" style={{ height: `${height}%`, backgroundColor: signal.color }} /></div>
-                <p className="mt-2 font-mono text-[8px] text-muted-foreground">{WEEKDAYS[index]}</p>
-                <p className="mt-0.5 font-mono text-[8px] font-semibold" style={{ color: signal.color }}>{day.minutes || "—"}</p>
+                <div className="flex h-28 items-end overflow-hidden rounded-lg bg-secondary/70"><div className="w-full transition-[height] duration-150" style={{ height: `${height}%`, backgroundColor: signal.color }} /></div>
+                <p className="mt-2 text-[9px] text-muted-foreground">{WEEKDAYS[index]}</p>
+                <p className="mt-0.5 text-[8px] font-semibold" style={{ color: signal.color }}>{signal.label}</p>
               </div>
             );
           })}
         </div>
-        <div className="mt-4 flex items-center justify-center gap-4 font-mono text-[8px] uppercase text-muted-foreground"><span><i className="mr-1 inline-block h-2 w-2 rounded-full bg-[#EF5350]" />&lt;30 min</span><span><i className="mr-1 inline-block h-2 w-2 rounded-full bg-[#F2B84B]" />30–89</span><span><i className="mr-1 inline-block h-2 w-2 rounded-full bg-[#43C776]" />90+ min</span></div>
       </section>
     </Screen>
   );
 }
 
 function Metric({ label, value, sub }: { label: string; value: string; sub: string }) {
-  return <div className="card-surface p-3.5"><p className="outdo-eyebrow">{label}</p><p className="mt-2 font-display text-2xl font-extrabold">{value}</p><p className="mt-1 font-mono text-[8px] text-muted-foreground uppercase">{sub}</p></div>;
+  return <div className="card-surface p-3.5"><p className="text-[10px] font-semibold text-muted-foreground">{label}</p><p className="mt-2 font-display text-2xl font-extrabold">{value}</p><p className="mt-1 text-[9px] text-muted-foreground">{sub}</p></div>;
 }
