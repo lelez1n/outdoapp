@@ -105,11 +105,7 @@ function AccessPage() {
 
           <form
             className="mt-5 space-y-3.5"
-            onSubmit={(event) => {
-              event.preventDefault();
-              if (!valid) return;
-              setMessage("A validação segura será concluída quando o banco de acessos da LastLink estiver conectado.");
-            }}
+            onSubmit={handleSubmit}
           >
             <label className="block">
               <span className="mb-1.5 block text-[10px] font-bold tracking-[0.02em] text-muted-foreground">E-mail da compra</span>
