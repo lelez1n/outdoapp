@@ -3,6 +3,7 @@ import { useState } from "react";
 import {
   BookOpen,
   Camera,
+  Check,
   ChevronRight,
   Download,
   HelpCircle,
@@ -12,13 +13,22 @@ import {
   LogOut,
   Mail,
   MessageCircle,
+  Monitor,
+  Moon,
   Palette,
   RefreshCw,
   Bell,
+  Sun,
   Trophy,
 } from "lucide-react";
 import { Screen, ScreenHeader } from "@/components/Screen";
 import { useStored } from "@/lib/store";
+import {
+  ACCENT_PRESETS,
+  DEFAULT_ACCENT,
+  applyAppearance,
+  type AppearanceMode,
+} from "@/lib/appearance";
 
 export const Route = createFileRoute("/perfil")({
   head: () => ({
@@ -38,12 +48,6 @@ export const Route = createFileRoute("/perfil")({
   component: Perfil,
 });
 
-const THEMES = [
-  { id: "", label: "Preto", background: "#050505" },
-  { id: "theme-light", label: "Branco", background: "#ffffff" },
-  { id: "theme-gold", label: "Ouro", background: "linear-gradient(135deg,#0d0a04,#d6ae3a)" },
-];
-
 const BADGES = ["🧗", "🚀", "🔥", "⚔️", "💀"];
 
 const MENU = [
@@ -59,16 +63,29 @@ const MENU = [
   { icon: Mail, label: "Contato" },
 ];
 
+const MODES: { id: AppearanceMode; label: string; Icon: typeof Moon }[] = [
+  { id: "dark", label: "Escuro", Icon: Moon },
+  { id: "light", label: "Claro", Icon: Sun },
+  { id: "system", label: "Sistema", Icon: Monitor },
+];
+
 function Perfil() {
   const [name, setName] = useStored("username", "Usuário");
-  const [theme, setTheme] = useStored("theme", "");
+  const [appearanceMode, setAppearanceMode] = useStored<AppearanceMode>("appearanceMode", "dark");
+  const [accentColor, setAccentColor] = useStored("accentColor", DEFAULT_ACCENT);
   const [badge, setBadge] = useStored("badge", "🔥");
   const [notif, setNotif] = useStored("notif", false);
   const [showInstall, setShowInstall] = useState(false);
 
-  const applyTheme = (id: string) => {
-    setTheme(id);
-    document.documentElement.className = id;
+  const changeMode = (mode: AppearanceMode) => {
+    setAppearanceMode(mode);
+    applyAppearance(mode, accentColor);
+  };
+
+  const changeAccent = (color: string) => {
+    const normalized = color.toUpperCase();
+    setAccentColor(normalized);
+    applyAppearance(appearanceMode, normalized);
   };
 
   return (
@@ -76,7 +93,7 @@ function Perfil() {
       <ScreenHeader
         eyebrow="SUA CONTA"
         title="Perfil"
-        subtitle="Deixe o Outdo com a sua cara sem perder a identidade do sistema."
+        subtitle="Personalize o Outdo para ele parecer seu, sem comprometer contraste, leitura ou usabilidade."
       />
 
       <section className="gold-card mt-6 p-5">
@@ -99,7 +116,7 @@ function Perfil() {
                 key={b}
                 type="button"
                 onClick={() => setBadge(b)}
-                className={`grid h-10 w-10 place-items-center rounded-xl border text-base transition-all ${
+                className={`grid h-10 w-10 place-items-center rounded-xl border text-base transition-all duration-150 active:scale-95 ${
                   badge === b
                     ? "border-primary bg-primary/10 ring-1 ring-primary/40"
                     : "border-border bg-secondary opacity-65"
@@ -108,6 +125,100 @@ function Perfil() {
                 {b}
               </button>
             ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="card-surface mt-5 p-4">
+        <div>
+          <p className="outdo-eyebrow">APARÊNCIA</p>
+          <h2 className="mt-1 font-display text-lg font-bold">Do seu jeito</h2>
+          <p className="mt-1 max-w-md text-xs leading-relaxed text-muted-foreground">
+            Escolha o modo e a cor principal. O Outdo ajusta automaticamente contraste e leitura para as combinações continuarem coerentes.
+          </p>
+        </div>
+
+        <div className="mt-5">
+          <p className="text-[10px] font-semibold tracking-[0.16em] text-muted-foreground uppercase">Modo</p>
+          <div className="mt-2 grid grid-cols-3 gap-2">
+            {MODES.map(({ id, label, Icon }) => {
+              const active = appearanceMode === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => changeMode(id)}
+                  className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-3 text-xs font-semibold transition-all duration-150 active:scale-[0.98] ${
+                    active
+                      ? "border-primary bg-primary/10 text-primary"
+                      : "border-border bg-secondary/60 text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  <Icon className="h-4 w-4" />
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="mt-5 border-t border-border pt-5">
+          <div className="flex items-end justify-between gap-3">
+            <div>
+              <p className="text-[10px] font-semibold tracking-[0.16em] text-muted-foreground uppercase">Cor principal</p>
+              <p className="mt-1 text-xs text-muted-foreground">Use uma pronta ou escolha qualquer cor.</p>
+            </div>
+            <label className="flex shrink-0 cursor-pointer items-center gap-2 rounded-xl border border-border bg-secondary/60 px-3 py-2 text-[11px] font-semibold">
+              <span>Personalizada</span>
+              <input
+                type="color"
+                value={accentColor}
+                onChange={(event) => changeAccent(event.target.value)}
+                aria-label="Escolher cor personalizada"
+                className="h-6 w-6 cursor-pointer appearance-none overflow-hidden rounded-lg border-0 bg-transparent p-0"
+              />
+            </label>
+          </div>
+
+          <div className="mt-3 grid grid-cols-6 gap-2">
+            {ACCENT_PRESETS.map((preset) => {
+              const active = accentColor.toUpperCase() === preset.color;
+              return (
+                <button
+                  key={preset.color}
+                  type="button"
+                  title={preset.label}
+                  aria-label={`Usar ${preset.label}`}
+                  onClick={() => changeAccent(preset.color)}
+                  className={`relative aspect-square rounded-xl border transition-transform duration-150 active:scale-90 ${
+                    active ? "border-foreground ring-2 ring-primary ring-offset-2 ring-offset-background" : "border-white/10"
+                  }`}
+                  style={{ backgroundColor: preset.color }}
+                >
+                  {active ? (
+                    <span className="absolute inset-0 grid place-items-center text-black/80 mix-blend-luminosity">
+                      <Check className="h-4 w-4" strokeWidth={3} />
+                    </span>
+                  ) : null}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="mt-4 overflow-hidden rounded-2xl border border-border bg-background/70 p-4">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <p className="text-[10px] tracking-[0.18em] text-muted-foreground uppercase">Prévia</p>
+                <p className="mt-1 font-display text-lg font-bold">Seu Outdo</p>
+                <p className="mt-1 text-xs text-muted-foreground">A interface inteira acompanha essa escolha.</p>
+              </div>
+              <button type="button" className="rounded-xl bg-primary px-4 py-2.5 text-xs font-bold text-primary-foreground">
+                Executar
+              </button>
+            </div>
+            <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-secondary">
+              <div className="h-full w-[72%] rounded-full bg-primary" />
+            </div>
           </div>
         </div>
       </section>
@@ -127,7 +238,7 @@ function Perfil() {
             if (to)
               return (
                 <li key={label}>
-                  <Link to={to}>{inner}</Link>
+                  <Link to={to} preload="intent">{inner}</Link>
                 </li>
               );
             return (
@@ -153,31 +264,6 @@ function Perfil() {
       </section>
 
       <section className="card-surface mt-5 p-4">
-        <div className="flex items-center justify-between gap-4">
-          <div>
-            <p className="outdo-eyebrow">APARÊNCIA</p>
-            <h2 className="mt-1 font-display text-lg font-bold">Preto, branco ou ouro</h2>
-            <p className="mt-1 text-xs text-muted-foreground">A mesma identidade Outdo em três leituras.</p>
-          </div>
-          <span className="flex shrink-0 gap-2">
-            {THEMES.map((t) => (
-              <button
-                key={t.id || "dark"}
-                type="button"
-                aria-label={t.label}
-                title={t.label}
-                onClick={() => applyTheme(t.id)}
-                className={`h-9 w-9 rounded-xl border border-border transition-all ${
-                  theme === t.id ? "ring-2 ring-primary ring-offset-2 ring-offset-background" : ""
-                }`}
-                style={{ background: t.background }}
-              />
-            ))}
-          </span>
-        </div>
-      </section>
-
-      <section className="card-surface mt-5 p-4">
         <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3">
           <span className="grid h-9 w-9 place-items-center rounded-xl bg-secondary text-muted-foreground">
             <Bell className="h-4 w-4" />
@@ -191,9 +277,9 @@ function Perfil() {
             role="switch"
             aria-checked={notif}
             onClick={() => setNotif(!notif)}
-            className={`h-7 w-12 shrink-0 rounded-full p-1 transition-colors ${notif ? "bg-primary" : "bg-secondary"}`}
+            className={`h-7 w-12 shrink-0 rounded-full p-1 transition-colors duration-150 ${notif ? "bg-primary" : "bg-secondary"}`}
           >
-            <span className={`block h-5 w-5 rounded-full transition-transform ${notif ? "translate-x-5 bg-primary-foreground" : "bg-muted-foreground"}`} />
+            <span className={`block h-5 w-5 rounded-full transition-transform duration-150 ${notif ? "translate-x-5 bg-primary-foreground" : "bg-muted-foreground"}`} />
           </button>
         </div>
 
@@ -210,7 +296,7 @@ function Perfil() {
               if ("Notification" in window) Notification.requestPermission();
               setNotif(true);
             }}
-            className="mt-4 w-full rounded-xl bg-primary py-3 text-sm font-semibold text-primary-foreground"
+            className="mt-4 w-full rounded-xl bg-primary py-3 text-sm font-semibold text-primary-foreground transition-transform duration-150 active:scale-[0.98]"
           >
             Ativar notificações agora
           </button>
@@ -220,7 +306,7 @@ function Perfil() {
       <button
         type="button"
         onClick={() => location.reload()}
-        className="card-surface mt-5 grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 p-4 text-left"
+        className="card-surface mt-5 grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 p-4 text-left transition-transform duration-150 active:scale-[0.99]"
       >
         <RefreshCw className="h-5 w-5 shrink-0 text-muted-foreground" />
         <span className="truncate text-sm font-medium">Atualizar app</span>
@@ -229,7 +315,7 @@ function Perfil() {
 
       <button
         type="button"
-        className="mt-3 grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-2xl border border-destructive/20 bg-destructive/5 p-4 text-left text-destructive"
+        className="mt-3 grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-2xl border border-destructive/20 bg-destructive/5 p-4 text-left text-destructive transition-transform duration-150 active:scale-[0.99]"
       >
         <LogOut className="h-5 w-5 shrink-0" />
         <span className="truncate text-sm font-medium">Sair</span>
@@ -237,7 +323,7 @@ function Perfil() {
       </button>
 
       <p className="mt-5 text-center text-xs text-muted-foreground">
-        Versão 1.0.6 · Disciplina não é motivação. É sistema.
+        Versão 1.0.7 · Disciplina não é motivação. É sistema.
       </p>
     </Screen>
   );
