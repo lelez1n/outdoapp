@@ -11,11 +11,11 @@ export type OutdoGlyphName =
   | "map"
   | "profile"
   | "reward"
-  | "suggestion"
   | "study"
   | "water"
   | "read"
   | "reset"
+  | "suggestion"
   | "more";
 
 type IconProps = SVGProps<SVGSVGElement> & { name: OutdoGlyphName };
@@ -51,11 +51,11 @@ export function OutdoGlyph({ name, className, ...props }: IconProps) {
       {name === "map" ? <><path d="m4 6 5-2 6 2 5-2v14l-5 2-6-2-5 2Z" {...common} /><path d="M9 4v14M15 6v14" {...common} opacity={0.68} /></> : null}
       {name === "profile" ? <><circle cx="12" cy="8" r="3.5" {...common} /><path d="M5.5 20c.7-4 3-6 6.5-6s5.8 2 6.5 6" {...common} /></> : null}
       {name === "reward" ? <><path d="M8 4h8v5a4 4 0 0 1-8 0Z" {...common} /><path d="M8 6H4.5v1.2A4.3 4.3 0 0 0 8 11M16 6h3.5v1.2A4.3 4.3 0 0 1 16 11" {...common} /><path d="M12 13v4M8.5 20h7" {...common} /></> : null}
-      {name === "suggestion" ? <><path d="M8 15.5c-1.5-1.2-2.4-3-2.4-5.1A6.4 6.4 0 0 1 12 4a6.4 6.4 0 0 1 6.4 6.4c0 2.1-.9 3.9-2.4 5.1-.9.7-1.3 1.4-1.4 2.2H9.4c-.1-.8-.5-1.5-1.4-2.2Z" {...common} /><path d="M9.5 20h5M9.6 17.7h4.8" {...common} /></> : null}
       {name === "study" ? <><path d="m4 7.2 8-3.2 8 3.2-8 3.2Z" {...common} /><path d="M7 9.1v4.2c2.9 2 7.1 2 10 0V9.1M20 7.2v5" {...common} /></> : null}
       {name === "water" ? <path d="M12 3.5S6.5 9.6 6.5 14a5.5 5.5 0 0 0 11 0C17.5 9.6 12 3.5 12 3.5Z" {...common} /> : null}
       {name === "read" ? <><path d="M4 5.5c3-.8 5.7-.2 8 1.7v12c-2.3-1.9-5-2.5-8-1.7Z" {...common} /><path d="M20 5.5c-3-.8-5.7-.2-8 1.7v12c2.3-1.9 5-2.5 8-1.7Z" {...common} /></> : null}
       {name === "reset" ? <><path d="M5.5 8.5A7 7 0 1 1 5 15" {...common} /><path d="M4.8 4.8v4h4" {...common} /></> : null}
+      {name === "suggestion" ? <><path d="M5 18.5h4.3l2.7 2.2v-2.2h7a2 2 0 0 0 2-2V6.5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2Z" {...common} /><path d="M7.3 9.2h9.4M7.3 13h6.2" {...common} /><path d="m17 12.8 1.4 1.4 2.4-2.8" {...common} /></> : null}
       {name === "more" ? <><rect x="4" y="4" width="6" height="6" rx="1.2" {...common} /><rect x="14" y="4" width="6" height="6" rx="1.2" {...common} /><rect x="4" y="14" width="6" height="6" rx="1.2" {...common} /><rect x="14" y="14" width="6" height="6" rx="1.2" {...common} /></> : null}
     </svg>
   );
