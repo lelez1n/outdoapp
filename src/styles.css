@@ -32,8 +32,8 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --font-display: "Sora", system-ui, sans-serif;
-  --font-sans: "Manrope", system-ui, sans-serif;
+  --font-display: "Sora", "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  --font-sans: "Manrope", Inter, "Segoe UI", system-ui, sans-serif;
   --font-mono: ui-monospace, "SFMono-Regular", "Cascadia Code", "Roboto Mono", monospace;
 }
 
@@ -89,54 +89,34 @@
 }
 
 @layer base {
-  * {
-    border-color: var(--color-border);
-  }
+  * { border-color: var(--color-border); }
 
   html {
     background: var(--color-background);
-    overscroll-behavior-y: none;
+    overscroll-behavior-y: auto;
   }
 
   body {
     min-height: 100vh;
+    margin: 0;
+    overscroll-behavior-y: auto;
     background:
-      linear-gradient(color-mix(in oklab, var(--color-primary) 2.8%, transparent) 1px, transparent 1px),
-      linear-gradient(90deg, color-mix(in oklab, var(--color-primary) 2.8%, transparent) 1px, transparent 1px),
-      linear-gradient(180deg, color-mix(in oklab, var(--color-primary) 5%, transparent), transparent 18rem),
+      linear-gradient(color-mix(in oklab, var(--color-primary) 2.2%, transparent) 1px, transparent 1px),
+      linear-gradient(90deg, color-mix(in oklab, var(--color-primary) 2.2%, transparent) 1px, transparent 1px),
+      linear-gradient(180deg, color-mix(in oklab, var(--color-primary) 4%, transparent), transparent 16rem),
       var(--color-background);
-    background-size: 28px 28px, 28px 28px, auto, auto;
+    background-size: 32px 32px, 32px 32px, auto, auto;
     color: var(--color-foreground);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
-    transition: color 100ms ease, background-color 100ms ease;
+    transition: color 90ms ease, background-color 90ms ease;
   }
 
-  button,
-  a,
-  input,
-  textarea,
-  select {
-    -webkit-tap-highlight-color: transparent;
-  }
-
-  button,
-  a {
-    touch-action: manipulation;
-  }
-
-  h1,
-  h2,
-  h3 {
-    font-family: var(--font-display);
-    letter-spacing: -0.035em;
-  }
-
-  ::selection {
-    background: color-mix(in oklab, var(--color-primary) 42%, transparent);
-    color: var(--color-foreground);
-  }
+  button, a, input, textarea, select { -webkit-tap-highlight-color: transparent; }
+  button, a { touch-action: manipulation; }
+  h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.035em; }
+  ::selection { background: color-mix(in oklab, var(--color-primary) 42%, transparent); color: var(--color-foreground); }
 }
 
 @utility screen-title {
@@ -153,17 +133,16 @@
   background: color-mix(in oklab, var(--color-card) 97%, var(--color-primary) 3%);
   border: 1px solid color-mix(in oklab, var(--color-border) 88%, var(--color-primary) 12%);
   border-radius: 5px 18px 18px 18px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.1);
 }
 
 @utility gold-card {
   position: relative;
   overflow: hidden;
-  background:
-    linear-gradient(115deg, color-mix(in oklab, var(--color-primary) 9%, var(--color-card)), var(--color-card) 52%);
+  background: linear-gradient(115deg, color-mix(in oklab, var(--color-primary) 9%, var(--color-card)), var(--color-card) 52%);
   border: 1px solid color-mix(in oklab, var(--color-primary) 36%, var(--color-border));
   border-radius: 5px 22px 22px 22px;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.16);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.14);
 }
 
 @utility outdo-eyebrow {
@@ -177,9 +156,7 @@
 
 @utility no-scrollbar {
   scrollbar-width: none;
-  &::-webkit-scrollbar {
-    display: none;
-  }
+  &::-webkit-scrollbar { display: none; }
 }
 
 .outdo-mark-shell {
@@ -218,77 +195,24 @@
   background: var(--color-secondary);
 }
 
-.outdo-switch > button {
-  border-radius: 2px 10px 10px 10px;
-}
-
 .outdo-primary-button {
   border-radius: 3px 12px 12px 12px;
   background: var(--color-primary);
   color: var(--color-primary-foreground);
-  font-family: var(--font-sans);
-  font-weight: 750;
-  transition: transform 90ms ease, filter 90ms ease;
+  font-weight: 800;
+  transition: transform 90ms ease;
 }
+.outdo-primary-button:active { transform: scale(0.98); }
 
-.outdo-primary-button:active {
-  transform: scale(0.985);
-  filter: brightness(0.96);
-}
+.outdo-divider { height: 1px; background: linear-gradient(90deg, var(--color-primary), transparent 80%); opacity: 0.28; }
 
-.outdo-divider {
-  height: 1px;
-  background: linear-gradient(90deg, var(--color-primary), transparent 72%);
-  opacity: 0.35;
-}
+@keyframes soft-rise { from { opacity: 0; transform: translate3d(0, 3px, 0); } to { opacity: 1; transform: translate3d(0, 0, 0); } }
+@keyframes nav-overlay-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes nav-sheet-in { from { opacity: 0; transform: translate3d(0, 8px, 0); } to { opacity: 1; transform: translate3d(0, 0, 0); } }
 
-@keyframes soft-rise {
-  from {
-    opacity: 0;
-    transform: translate3d(0, 3px, 0);
-  }
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0);
-  }
-}
-
-@keyframes nav-overlay-in {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
-@keyframes nav-sheet-in {
-  from {
-    opacity: 0;
-    transform: translate3d(0, 8px, 0) scale(0.992);
-  }
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-}
-
-@keyframes cursor-blink {
-  0%, 45% { opacity: 1; }
-  46%, 100% { opacity: 0; }
-}
-
-.page-enter {
-  animation: soft-rise 115ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.nav-overlay-enter {
-  animation: nav-overlay-in 90ms ease-out both;
-}
-
-.nav-sheet-enter {
-  animation: nav-sheet-in 125ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.type-cursor {
-  animation: cursor-blink 760ms step-end infinite;
-}
+.page-enter { animation: soft-rise 105ms ease-out both; }
+.nav-overlay-enter { animation: nav-overlay-in 90ms ease-out both; }
+.nav-sheet-enter { animation: nav-sheet-in 115ms cubic-bezier(0.22, 1, 0.36, 1) both; }
 
 #lovable-badge,
 .lovable-badge,
@@ -301,9 +225,7 @@ a[href*="lovable.dev"][style*="position:fixed"] {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
+  *, *::before, *::after {
     scroll-behavior: auto !important;
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
