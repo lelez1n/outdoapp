@@ -3,7 +3,7 @@ import { useLocation } from "@tanstack/react-router";
 import { OutdoGlyph } from "@/components/OutdoBrand";
 import { ProfileAvatar } from "@/components/ProfileAvatar";
 import { useStored } from "@/lib/store";
-import outdoLogo from "@/assets/outdo-logo.png";
+import outdoLogo from "@/assets/outdo-logo.png.asset.json";
 
 export function Screen({ children }: { children: ReactNode }) {
   const location = useLocation();
