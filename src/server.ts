@@ -112,10 +112,10 @@ async function maybeHandleMealAnalysis(request: Request, env: unknown): Promise<
   const processEnv = (globalThis as typeof globalThis & { process?: { env?: RuntimeEnv } }).process?.env ?? {};
   const providedEnv = env && typeof env === "object" ? env as RuntimeEnv : {};
   const runtimeEnv: RuntimeEnv = { ...processEnv, ...providedEnv };
-  const apiKey = runtimeEnv.OPENAI_API_KEY;
+  const apiKey = runtimeEnv["OPENAI_API_KEY"];
   if (!apiKey) return json({ error: "A análise por foto ainda não está conectada no servidor." }, 503);
 
-  const model = runtimeEnv.OPENAI_MEAL_MODEL || "gpt-5.6-terra";
+  const model = runtimeEnv["OPENAI_MEAL_MODEL"] || "gpt-5.6-terra";
 
   try {
     const response = await fetch("https://api.openai.com/v1/responses", {
