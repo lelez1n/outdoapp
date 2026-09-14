@@ -21,6 +21,7 @@ import { Route as SonoRouteImport } from './routes/sono'
 import { Route as SugestoesRouteImport } from './routes/sugestoes'
 import { Route as TarefasRouteImport } from './routes/tarefas'
 import { Route as TreinosRouteImport } from './routes/treinos'
+import { Route as ApiWebhooksLastlinkRouteImport } from './routes/api.webhooks.lastlink'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -82,6 +83,11 @@ const TreinosRoute = TreinosRouteImport.update({
   path: '/treinos',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiWebhooksLastlinkRoute = ApiWebhooksLastlinkRouteImport.update({
+  id: '/api/webhooks/lastlink',
+  path: '/api/webhooks/lastlink',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -96,6 +102,7 @@ export interface FileRoutesByFullPath {
   '/sugestoes': typeof SugestoesRoute
   '/tarefas': typeof TarefasRoute
   '/treinos': typeof TreinosRoute
+  '/api/webhooks/lastlink': typeof ApiWebhooksLastlinkRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -110,6 +117,7 @@ export interface FileRoutesByTo {
   '/sugestoes': typeof SugestoesRoute
   '/tarefas': typeof TarefasRoute
   '/treinos': typeof TreinosRoute
+  '/api/webhooks/lastlink': typeof ApiWebhooksLastlinkRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -125,6 +133,7 @@ export interface FileRoutesById {
   '/sugestoes': typeof SugestoesRoute
   '/tarefas': typeof TarefasRoute
   '/treinos': typeof TreinosRoute
+  '/api/webhooks/lastlink': typeof ApiWebhooksLastlinkRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -141,6 +150,7 @@ export interface FileRouteTypes {
     | '/sugestoes'
     | '/tarefas'
     | '/treinos'
+    | '/api/webhooks/lastlink'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -155,6 +165,7 @@ export interface FileRouteTypes {
     | '/sugestoes'
     | '/tarefas'
     | '/treinos'
+    | '/api/webhooks/lastlink'
   id:
     | '__root__'
     | '/'
@@ -169,6 +180,7 @@ export interface FileRouteTypes {
     | '/sugestoes'
     | '/tarefas'
     | '/treinos'
+    | '/api/webhooks/lastlink'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -184,6 +196,7 @@ export interface RootRouteChildren {
   SugestoesRoute: typeof SugestoesRoute
   TarefasRoute: typeof TarefasRoute
   TreinosRoute: typeof TreinosRoute
+  ApiWebhooksLastlinkRoute: typeof ApiWebhooksLastlinkRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -272,6 +285,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TreinosRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/webhooks/lastlink': {
+      id: '/api/webhooks/lastlink'
+      path: '/api/webhooks/lastlink'
+      fullPath: '/api/webhooks/lastlink'
+      preLoaderRoute: typeof ApiWebhooksLastlinkRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -288,6 +308,7 @@ const rootRouteChildren: RootRouteChildren = {
   SugestoesRoute: SugestoesRoute,
   TarefasRoute: TarefasRoute,
   TreinosRoute: TreinosRoute,
+  ApiWebhooksLastlinkRoute: ApiWebhooksLastlinkRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

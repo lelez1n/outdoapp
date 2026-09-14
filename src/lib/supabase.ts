@@ -29,8 +29,8 @@ export async function getCurrentEntitlements(): Promise<Entitlements> {
 
   const value = data as Record<string, unknown>;
   return {
-    authenticated: value.authenticated === true,
-    app: value.app === true,
-    finance_ai: value.finance_ai === true,
+    authenticated: value["authenticated"] === true,
+    app: value["app"] === true,
+    finance_ai: value["finance_ai"] === true,
   };
 }
