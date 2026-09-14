@@ -5,7 +5,7 @@ export function Screen({ children }: { children: ReactNode }) {
     <main className="page-enter relative z-10 mx-auto min-h-screen w-full max-w-3xl px-4 pt-4 pb-28 sm:px-6 sm:pt-6">
       <div className="mb-6 flex items-center justify-between">
         <div className="flex items-center gap-2.5">
-          <div className="grid h-9 w-9 place-items-center rounded-xl border border-primary/35 bg-primary/10 font-display text-sm font-bold text-primary shadow-[0_0_28px_rgba(212,175,55,0.08)]">
+          <div className="grid h-9 w-9 place-items-center rounded-xl border border-primary/35 bg-primary/10 font-display text-sm font-bold text-primary">
             O
           </div>
           <div>
@@ -63,7 +63,7 @@ export function Segmented<T extends string>({
           key={o.value}
           type="button"
           onClick={() => onChange(o.value)}
-          className={`flex-1 rounded-xl px-4 py-2.5 text-xs font-semibold tracking-[0.08em] uppercase transition-all ${
+          className={`flex-1 rounded-xl px-4 py-2.5 text-xs font-semibold tracking-[0.08em] uppercase transition-[transform,background-color,color] duration-150 active:scale-[0.98] ${
             value === o.value
               ? "bg-primary text-primary-foreground shadow-[0_8px_24px_rgba(0,0,0,0.18)]"
               : "text-muted-foreground hover:text-foreground"
@@ -95,7 +95,7 @@ export function EmptyState({
         <button
           type="button"
           onClick={onAction}
-          className="rounded-xl bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground transition-transform active:scale-[0.98]"
+          className="rounded-xl bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground transition-transform duration-150 active:scale-[0.98]"
         >
           + {actionLabel}
         </button>
