@@ -44,24 +44,23 @@
   --card-foreground: oklch(0.985 0 0);
   --popover: oklch(0.105 0.008 85);
   --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.82 0.145 85);
-  --primary-foreground: oklch(0.08 0.008 85);
+  --primary: #d4af37;
+  --primary-foreground: #080808;
   --secondary: oklch(0.155 0.008 85);
   --secondary-foreground: oklch(0.985 0 0);
   --muted: oklch(0.14 0.006 85);
   --muted-foreground: oklch(0.68 0.012 85);
-  --accent: oklch(0.82 0.145 85);
-  --accent-foreground: oklch(0.08 0.008 85);
+  --accent: #d4af37;
+  --accent-foreground: #080808;
   --destructive: oklch(0.62 0.21 25);
   --destructive-foreground: oklch(0.98 0 0);
   --success: oklch(0.75 0.19 150);
   --warning: oklch(0.82 0.16 85);
   --border: oklch(0.235 0.012 85);
   --input: oklch(0.155 0.008 85);
-  --ring: oklch(0.82 0.145 85);
+  --ring: #d4af37;
 }
 
-/* O produto trabalha com uma identidade fixa: preto, branco e dourado. */
 .theme-light {
   --background: oklch(0.975 0.005 85);
   --foreground: oklch(0.11 0.008 85);
@@ -69,19 +68,15 @@
   --card-foreground: oklch(0.11 0.008 85);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.11 0.008 85);
-  --primary: oklch(0.69 0.14 82);
-  --primary-foreground: oklch(0.08 0.008 85);
   --secondary: oklch(0.935 0.008 85);
   --secondary-foreground: oklch(0.12 0.008 85);
   --muted: oklch(0.95 0.006 85);
   --muted-foreground: oklch(0.46 0.012 85);
-  --accent: oklch(0.69 0.14 82);
-  --accent-foreground: oklch(0.08 0.008 85);
   --border: oklch(0.87 0.015 85);
   --input: oklch(0.94 0.008 85);
-  --ring: oklch(0.69 0.14 82);
 }
 
+/* Compatibilidade com usuários que já tinham selecionado o antigo tema Ouro. */
 .theme-gold {
   --background: oklch(0.075 0.014 80);
   --foreground: oklch(0.985 0 0);
@@ -90,11 +85,7 @@
   --secondary: oklch(0.18 0.028 80);
   --muted: oklch(0.16 0.022 80);
   --muted-foreground: oklch(0.7 0.02 80);
-  --accent: oklch(0.84 0.16 85);
   --border: oklch(0.31 0.045 80);
-  --primary: oklch(0.84 0.16 85);
-  --primary-foreground: oklch(0.08 0.01 80);
-  --ring: oklch(0.84 0.16 85);
 }
 
 @layer base {
@@ -104,6 +95,7 @@
 
   html {
     background: var(--color-background);
+    overscroll-behavior-y: none;
   }
 
   body {
@@ -116,6 +108,7 @@
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
+    transition: color 140ms ease, background-color 140ms ease;
   }
 
   button,
@@ -124,6 +117,11 @@
   textarea,
   select {
     -webkit-tap-highlight-color: transparent;
+  }
+
+  button,
+  a {
+    touch-action: manipulation;
   }
 
   h1,
@@ -186,14 +184,60 @@
 @keyframes soft-rise {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translate3d(0, 6px, 0);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes nav-overlay-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes nav-sheet-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
   }
 }
 
 .page-enter {
-  animation: soft-rise 280ms ease-out both;
+  animation: soft-rise 175ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.nav-overlay-enter {
+  animation: nav-overlay-in 140ms ease-out both;
+}
+
+.nav-sheet-enter {
+  animation: nav-sheet-in 190ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Remove o selo visual do construtor quando ele for injetado na página publicada. */
+#lovable-badge,
+.lovable-badge,
+[data-lovable-badge],
+a[href*="lovable.dev"][style*="position: fixed"],
+a[href*="lovable.dev"][style*="position:fixed"] {
+  display: none !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
