@@ -45,7 +45,7 @@ export const Route = createFileRoute("/treinos")({
             );
           }
 
-          const model = env?.["OPENAI_MEAL_MODEL"] || "gpt-5.4-mini";
+          const model = env?.["OPENAI_MEAL_MODEL"] || "gpt-5.6-terra";
           const response = await fetch("https://api.openai.com/v1/responses", {
             method: "POST",
             headers: {
@@ -54,7 +54,7 @@ export const Route = createFileRoute("/treinos")({
             },
             body: JSON.stringify({
               model,
-              reasoning: { effort: "low" },
+              reasoning: { effort: "medium" },
               input: [
                 {
                   role: "user",
@@ -62,7 +62,7 @@ export const Route = createFileRoute("/treinos")({
                     {
                       type: "input_text",
                       text:
-                        "Analise esta foto de refeição para um app de registro alimentar. Primeiro avalie se a imagem tem qualidade suficiente: prato/refeição visível, iluminação aceitável e alimentos minimamente identificáveis. Se não tiver, marque usable=false e explique em português de forma curta como tirar outra foto melhor. Se tiver, estime porções visualmente e retorne uma aproximação dos macros. Não finja precisão: use uma estimativa realista, considere molhos/óleo quando visualmente plausível e reduza confidence quando houver muita incerteza. O nome deve ser curto e natural em português.",
+                        "Analise esta foto como um estimador visual de refeição. Rejeite a imagem somente quando a comida realmente não puder ser identificada. Se os alimentos principais estiverem visíveis, marque usable=true e faça a melhor estimativa prática possível. Identifique os alimentos e preparo provável, estime porções cozidas em gramas usando área do prato, espessura, volume aparente e tamanho típico do prato como referências, estime proteína, carboidratos e gordura e confira coerência calórica usando aproximadamente 4 kcal/g para proteína, 4 kcal/g para carboidratos e 9 kcal/g para gordura. Evite erros grosseiros principalmente em carnes, ovos, laticínios e outras fontes claras de proteína. Se houver dúvida de 20 a 30 gramas na porção, use o ponto médio e reduza confidence em vez de pedir outra foto. Considere óleo, molhos e fritura quando visualmente plausíveis. O nome e quality_reason devem ser curtos e naturais em português.",
                     },
                     { type: "input_image", image_url: body.image, detail: "high" },
                   ],
@@ -157,6 +157,7 @@ type MealAnalysis = {
   confidence: number;
   foods: { name: string; grams: number }[];
 };
+type AnalysisErrorKind = "" | "photo" | "system";
 
 const EXERCISE_EXAMPLES = ["Supino inclinado", "Supino reto", "Puxada alta", "Agachamento livre", "Elevação lateral"];
 const LEGACY_SEED_EXERCISES = ["Supino inclinado", "Agachamento livre", "Puxada alta", "Mesa flexora", "Elevação lateral"];
@@ -424,6 +425,7 @@ function DietaTab() {
   const [mealPhoto, setMealPhoto] = useState("");
   const [analysis, setAnalysis] = useState<MealAnalysis | null>(null);
   const [analysisError, setAnalysisError] = useState("");
+  const [analysisErrorKind, setAnalysisErrorKind] = useState<AnalysisErrorKind>("");
   const [analyzing, setAnalyzing] = useState(false);
   const photoInputRef = useRef<HTMLInputElement>(null);
 
@@ -433,19 +435,26 @@ function DietaTab() {
   const bmr = body.sex === "m" ? 10 * body.weight + 6.25 * body.height - 5 * body.age + 5 : 10 * body.weight + 6.25 * body.height - 5 * body.age - 161;
   const tdee = bmr * Number(body.level);
 
+  const clearAnalysisError = () => {
+    setAnalysisError("");
+    setAnalysisErrorKind("");
+  };
+
   const chooseMealPhoto = async (file?: File) => {
     if (!file) return;
     setAnalysis(null);
-    setAnalysisError("");
+    clearAnalysisError();
     try {
       const quality = await inspectImage(file);
       if (quality.width < 640 || quality.height < 480) {
         setMealPhoto("");
+        setAnalysisErrorKind("photo");
         setAnalysisError("A foto está pequena demais. Tente outra com mais definição e o prato inteiro visível.");
         return;
       }
       setMealPhoto(await compressImage(file, 1280, 0.82));
     } catch {
+      setAnalysisErrorKind("photo");
       setAnalysisError("Não consegui abrir essa imagem. Tente outra foto.");
     }
   };
@@ -454,7 +463,7 @@ function DietaTab() {
     if (!mealPhoto || analyzing) return;
     setAnalyzing(true);
     setAnalysis(null);
-    setAnalysisError("");
+    clearAnalysisError();
     try {
       const response = await fetch("/treinos", {
         method: "POST",
@@ -462,15 +471,21 @@ function DietaTab() {
         body: JSON.stringify({ action: "analyze-meal", image: mealPhoto }),
       });
       const data = (await response.json()) as MealAnalysis & { error?: string };
-      if (!response.ok) throw new Error(data.error || "Não foi possível analisar a foto.");
+      if (!response.ok) {
+        setAnalysisErrorKind("system");
+        setAnalysisError(data.error || "Não foi possível analisar a foto agora.");
+        return;
+      }
       if (!data.usable) {
-        setAnalysisError(data.quality_reason || "Essa foto não está clara o suficiente. Envie outra.");
+        setAnalysisErrorKind("photo");
+        setAnalysisError(data.quality_reason || "A refeição não ficou identificável nessa foto.");
         setAnalysis(data);
         return;
       }
       setAnalysis(data);
-    } catch (error) {
-      setAnalysisError(error instanceof Error ? error.message : "Não foi possível analisar a foto.");
+    } catch {
+      setAnalysisErrorKind("system");
+      setAnalysisError("Não foi possível conectar a análise agora. Tente novamente em instantes.");
     } finally {
       setAnalyzing(false);
     }
@@ -491,7 +506,7 @@ function DietaTab() {
     ]);
     setMealPhoto("");
     setAnalysis(null);
-    setAnalysisError("");
+    clearAnalysisError();
   };
 
   return (
@@ -518,18 +533,18 @@ function DietaTab() {
         <section className="card-surface mt-3 p-4">
           <div className="flex items-center justify-between gap-3">
             <div><p className="outdo-eyebrow">PHOTO / MACROS</p><h3 className="mt-1 font-display text-lg font-extrabold">Analisar refeição</h3></div>
-            {mealPhoto ? <button type="button" onClick={() => { setMealPhoto(""); setAnalysis(null); setAnalysisError(""); }} className="grid h-9 w-9 place-items-center rounded-xl bg-secondary text-muted-foreground"><X className="h-4 w-4" /></button> : null}
+            {mealPhoto ? <button type="button" onClick={() => { setMealPhoto(""); setAnalysis(null); clearAnalysisError(); }} className="grid h-9 w-9 place-items-center rounded-xl bg-secondary text-muted-foreground"><X className="h-4 w-4" /></button> : null}
           </div>
 
           {mealPhoto ? (
             <div className="mt-4 grid gap-3 sm:grid-cols-[150px_1fr]">
               <img src={mealPhoto} alt="Refeição para análise" className="h-40 w-full rounded-xl object-cover sm:h-36" />
               <div className="flex flex-col justify-between">
-                <p className="text-xs leading-relaxed text-muted-foreground">Foto clara, de cima ou em leve diagonal e com o prato inteiro visível melhora bastante a estimativa.</p>
+                <p className="text-xs leading-relaxed text-muted-foreground">Prato inteiro visível e boa luz ajudam a aproximar porções e macros.</p>
                 {!analysis?.usable ? (
                   <button type="button" onClick={analyzeMeal} disabled={analyzing} className="outdo-primary-button mt-3 flex items-center justify-center gap-2 rounded-xl py-3 text-sm disabled:opacity-60">
                     {analyzing ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <ImageUp className="h-4 w-4" />}
-                    {analyzing ? "Analisando..." : "Estimar macros"}
+                    {analyzing ? "Analisando..." : analysisErrorKind === "system" ? "Tentar novamente" : "Estimar macros"}
                   </button>
                 ) : null}
               </div>
@@ -537,10 +552,12 @@ function DietaTab() {
           ) : null}
 
           {analysisError ? (
-            <div className="mt-3 rounded-xl border border-warning/30 bg-warning/10 p-3">
-              <p className="text-xs font-semibold">Preciso de uma foto melhor</p>
+            <div className={`mt-3 rounded-xl border p-3 ${analysisErrorKind === "photo" ? "border-warning/30 bg-warning/10" : "border-border bg-secondary/55"}`}>
+              <p className="text-xs font-semibold">{analysisErrorKind === "photo" ? "Preciso de outra foto" : "Análise indisponível"}</p>
               <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{analysisError}</p>
-              <button type="button" onClick={() => photoInputRef.current?.click()} className="mt-3 text-xs font-bold text-primary">Enviar outra foto</button>
+              {analysisErrorKind === "photo" ? (
+                <button type="button" onClick={() => photoInputRef.current?.click()} className="mt-3 text-xs font-bold text-primary">Enviar outra foto</button>
+              ) : null}
             </div>
           ) : null}
 
