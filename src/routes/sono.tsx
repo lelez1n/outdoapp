@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { Check, MoonStar, Sunrise } from "lucide-react";
 import { Screen, ScreenHeader } from "@/components/Screen";
+import { WeeklyLineChart } from "@/components/WeeklyLineChart";
 import { WEEKDAYS, addDays, startOfWeek, todayKey, useStored } from "@/lib/store";
 
 export const Route = createFileRoute("/sono")({
@@ -46,6 +47,13 @@ function formatDuration(total: number) {
   return `${h}h ${String(m).padStart(2, "0")}min`;
 }
 
+function sleepSignal(entry?: SleepEntry) {
+  if (!entry) return { color: "#5E626B", label: "—" };
+  if (entry.quality === "Ruim") return { color: "#EF5350", label: "ruim" };
+  if (entry.quality === "Regular") return { color: "#F2B84B", label: "regular" };
+  return { color: "#43C776", label: "boa" };
+}
+
 function Sono() {
   const [log, setLog, loaded] = useStored<SleepLog>("sleepLog", {});
   const [bedtime, setBedtime] = useState("23:00");
@@ -73,6 +81,14 @@ function Sono() {
   const average = registered
     ? Math.round(weekEntries.reduce((sum, entry) => sum + (entry?.minutes ?? 0), 0) / registered)
     : 0;
+  const sleepPoints = weekEntries.map((entry) => {
+    const signal = sleepSignal(entry);
+    return {
+      value: entry ? Math.min(1, entry.minutes / (9 * 60)) : 0,
+      color: signal.color,
+      label: entry ? `${(entry.minutes / 60).toFixed(1)}h` : signal.label,
+    };
+  });
 
   const save = () => {
     setLog((prev) => ({
@@ -181,28 +197,15 @@ function Sono() {
       </section>
 
       <section className="card-surface mt-5 p-4">
-        <div className="flex items-end justify-between gap-3">
+        <div className="flex items-center justify-between gap-3">
           <div>
-            <p className="outdo-eyebrow">SEMANA</p>
+            <p className="outdo-eyebrow">DESEMPENHO</p>
             <h2 className="mt-1 font-display text-lg font-bold">Seu padrão de sono</h2>
           </div>
-          <span className="text-[10px] text-muted-foreground">toque no hábito, ajuste a rotina</span>
+          <span className="text-[10px] text-muted-foreground">7 noites</span>
         </div>
-
-        <div className="mt-5 grid grid-cols-7 gap-1.5">
-          {weekEntries.map((entry, i) => {
-            const hours = (entry?.minutes ?? 0) / 60;
-            const height = entry ? Math.max(12, Math.min(100, (hours / 10) * 100)) : 7;
-            return (
-              <div key={i} className="text-center">
-                <div className="flex h-28 items-end overflow-hidden rounded-xl bg-secondary/70">
-                  <div className={`w-full rounded-xl ${entry ? "bg-primary/85" : "bg-border/70"}`} style={{ height: `${height}%` }} />
-                </div>
-                <p className="mt-2 text-[9px] text-muted-foreground">{WEEKDAYS[i]}</p>
-                <p className="mt-0.5 text-[9px] font-semibold">{entry ? `${hours.toFixed(1)}h` : "—"}</p>
-              </div>
-            );
-          })}
+        <div className="mt-4">
+          <WeeklyLineChart points={sleepPoints} labels={WEEKDAYS} ariaLabel="Padrão de sono da semana" />
         </div>
       </section>
 
