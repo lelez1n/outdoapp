@@ -8,14 +8,15 @@ import {
   HeadContent,
   Scripts,
 } from "@tanstack/react-router";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { applyAppearance, getStoredAppearance } from "../lib/appearance";
 import { BottomNav } from "../components/BottomNav";
 import { enforceOfficialDomain } from "../lib/domain-guard";
-import { hasAccess } from "../lib/access-guard";
+import { getAccessState } from "../lib/access-guard";
+import { supabase } from "../lib/supabase";
 
 function NotFoundComponent() {
   return (
@@ -47,13 +48,7 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
         <h1 className="text-xl font-semibold tracking-tight text-foreground">Essa tela não carregou</h1>
         <p className="mt-2 text-sm text-muted-foreground">Algo deu errado. Tente novamente ou volte para o início.</p>
         <div className="mt-6 flex flex-wrap justify-center gap-2">
-          <button
-            onClick={() => {
-              router.invalidate();
-              reset();
-            }}
-            className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
-          >
+          <button onClick={() => { router.invalidate(); reset(); }} className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">
             Tentar novamente
           </button>
           <a href="/" className="inline-flex items-center justify-center rounded-md border border-input bg-background px-4 py-2 text-sm font-medium text-foreground">
@@ -92,13 +87,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 function RootShell({ children }: { children: ReactNode }) {
   return (
     <html lang="pt-BR">
-      <head>
-        <HeadContent />
-      </head>
-      <body>
-        {children}
-        <Scripts />
-      </body>
+      <head><HeadContent /></head>
+      <body>{children}<Scripts /></body>
     </html>
   );
 }
@@ -107,28 +97,24 @@ function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
   const pathname = useLocation({ select: (location) => location.pathname });
+  const [accessReady, setAccessReady] = useState(false);
+  const [accessAllowed, setAccessAllowed] = useState(false);
 
-  useEffect(() => {
-    enforceOfficialDomain();
-  }, []);
+  useEffect(() => { enforceOfficialDomain(); }, []);
 
   useEffect(() => {
     const syncAppearance = () => {
       const { mode, accent } = getStoredAppearance();
       applyAppearance(mode, accent);
     };
-
     syncAppearance();
-
     const media = window.matchMedia("(prefers-color-scheme: light)");
     const onSystemModeChange = () => {
       const { mode } = getStoredAppearance();
       if (mode === "system") syncAppearance();
     };
-
     window.addEventListener("storage", syncAppearance);
     media.addEventListener?.("change", onSystemModeChange);
-
     return () => {
       window.removeEventListener("storage", syncAppearance);
       media.removeEventListener?.("change", onSystemModeChange);
@@ -136,42 +122,46 @@ function RootComponent() {
   }, []);
 
   useEffect(() => {
-    if (typeof window === "undefined") return;
-
+    let cancelled = false;
     const publicScreen = pathname === "/acesso";
-    const accessGranted = hasAccess();
 
-    if (!publicScreen && !accessGranted) {
-      // Não deixa entrar em nenhuma tela interna sem passar pelo acesso.
-      void router.navigate({ to: "/acesso", replace: true });
-      return;
-    }
+    const validate = async () => {
+      setAccessReady(false);
+      const access = await getAccessState();
+      if (cancelled) return;
+      setAccessAllowed(access.app);
+      setAccessReady(true);
 
-    if (publicScreen && accessGranted) {
-      // Já passou pelo acesso: manda direto para o início.
-      void router.navigate({ to: "/", replace: true });
-      return;
-    }
+      if (!publicScreen && !access.app) {
+        void router.navigate({ to: "/acesso", replace: true });
+      } else if (publicScreen && access.app) {
+        void router.navigate({ to: "/", replace: true });
+      }
+    };
 
-    if (pathname === "/acesso") return;
-
-    // Pré-carrega apenas as telas da barra principal depois que a tela atual já apareceu.
-    // O restante continua usando preload por intenção, evitando disputar rede/CPU no celular.
-    const timer = window.setTimeout(() => {
-      (["/sono", "/treinos", "/foco"] as const).forEach((to) => {
-        void router.preloadRoute({ to } as any);
-      });
-    }, 350);
-
-    return () => window.clearTimeout(timer);
+    void validate();
+    const { data: listener } = supabase.auth.onAuthStateChange(() => { void validate(); });
+    return () => {
+      cancelled = true;
+      listener.subscription.unsubscribe();
+    };
   }, [pathname, router]);
 
+  useEffect(() => {
+    if (!accessAllowed || pathname === "/acesso") return;
+    const timer = window.setTimeout(() => {
+      (["/sono", "/treinos", "/foco"] as const).forEach((to) => { void router.preloadRoute({ to } as any); });
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [accessAllowed, pathname, router]);
+
   const publicScreen = pathname === "/acesso";
+  const canRender = publicScreen || (accessReady && accessAllowed);
 
   return (
     <QueryClientProvider client={queryClient}>
-      <Outlet />
-      {publicScreen ? null : <BottomNav />}
+      {canRender ? <Outlet /> : <div className="min-h-[100dvh] bg-background" />}
+      {!publicScreen && accessReady && accessAllowed ? <BottomNav /> : null}
     </QueryClientProvider>
   );
 }
