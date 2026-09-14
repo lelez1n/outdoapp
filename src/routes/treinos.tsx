@@ -37,7 +37,7 @@ export const Route = createFileRoute("/treinos")({
           const env = (globalThis as typeof globalThis & {
             process?: { env?: Record<string, string | undefined> };
           }).process?.env;
-          const apiKey = env?.OPENAI_API_KEY;
+          const apiKey = env?.["OPENAI_API_KEY"];
           if (!apiKey) {
             return Response.json(
               { error: "A análise por foto ainda não está conectada no servidor." },
@@ -45,7 +45,7 @@ export const Route = createFileRoute("/treinos")({
             );
           }
 
-          const model = env?.OPENAI_MEAL_MODEL || "gpt-5.4-mini";
+          const model = env?.["OPENAI_MEAL_MODEL"] || "gpt-5.4-mini";
           const response = await fetch("https://api.openai.com/v1/responses", {
             method: "POST",
             headers: {
