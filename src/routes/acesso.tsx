@@ -1,7 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { ArrowRight, Eye, EyeOff, LockKeyhole, Mail } from "lucide-react";
-import outdoLogo from "@/assets/outdo-logo.png";
+import outdoLogoAsset from "@/assets/outdo-logo.png.asset.json";
+const outdoLogo = outdoLogoAsset.url;
 
 export const Route = createFileRoute("/acesso")({
   staticData: { sitemap: false },
@@ -45,7 +46,7 @@ function AccessPage() {
 
       <div className="relative mx-auto flex min-h-[calc(100dvh-3rem)] w-full max-w-md flex-col justify-center">
         <div className="mb-9 flex flex-col items-center text-center">
-          <img src={outdoLogo} alt="Logo Outdo" className="h-16 w-16 object-contain" />
+          <img src={outdoLogo} alt="Logo Outdo" className="h-20 w-20 object-contain" />
           <p className="mt-3 font-display text-sm font-extrabold tracking-[0.18em]">OUTDO</p>
           <p className="mt-1 font-mono text-[8px] tracking-[0.16em] text-muted-foreground">PRIVATE ACCESS</p>
         </div>
