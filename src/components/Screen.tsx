@@ -1,8 +1,15 @@
 import type { ReactNode } from "react";
+import { useLocation } from "@tanstack/react-router";
 import { OutdoGlyph } from "@/components/OutdoBrand";
+import { ProfileAvatar } from "@/components/ProfileAvatar";
+import { useStored } from "@/lib/store";
 import outdoLogo from "@/assets/outdo-logo.png";
 
 export function Screen({ children }: { children: ReactNode }) {
+  const location = useLocation();
+  const [name] = useStored("username", "Usuário");
+  const isHome = location.pathname === "/";
+
   return (
     <main className="page-enter relative z-10 mx-auto min-h-screen w-full max-w-3xl px-4 pt-4 pb-28 sm:px-6 sm:pt-6">
       <div className="mb-7 flex items-center justify-between gap-3">
@@ -15,6 +22,17 @@ export function Screen({ children }: { children: ReactNode }) {
           LIVE
         </span>
       </div>
+
+      {isHome ? (
+        <div className="mb-6 flex items-center gap-3 border-l-2 border-primary pl-3">
+          <ProfileAvatar name={name} size={42} />
+          <div className="min-w-0">
+            <p className="font-mono text-[9px] tracking-[0.13em] text-muted-foreground uppercase">BEM-VINDO DE VOLTA</p>
+            <p className="mt-0.5 truncate font-display text-lg font-extrabold">{name}</p>
+          </div>
+        </div>
+      ) : null}
+
       {children}
     </main>
   );
