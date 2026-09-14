@@ -3,6 +3,7 @@ import {
   Outlet,
   Link,
   createRootRouteWithContext,
+  useLocation,
   useRouter,
   HeadContent,
   Scripts,
@@ -20,9 +21,7 @@ function NotFoundComponent() {
       <div className="max-w-md text-center">
         <h1 className="text-7xl font-bold text-foreground">404</h1>
         <h2 className="mt-4 text-xl font-semibold text-foreground">Página não encontrada</h2>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Essa página não existe ou foi movida.
-        </p>
+        <p className="mt-2 text-sm text-muted-foreground">Essa página não existe ou foi movida.</p>
         <div className="mt-6">
           <Link
             to="/"
@@ -46,12 +45,8 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="max-w-md text-center">
-        <h1 className="text-xl font-semibold tracking-tight text-foreground">
-          Essa tela não carregou
-        </h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Algo deu errado. Tente novamente ou volte para o início.
-        </p>
+        <h1 className="text-xl font-semibold tracking-tight text-foreground">Essa tela não carregou</h1>
+        <p className="mt-2 text-sm text-muted-foreground">Algo deu errado. Tente novamente ou volte para o início.</p>
         <div className="mt-6 flex flex-wrap justify-center gap-2">
           <button
             onClick={() => {
@@ -78,10 +73,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   head: () => ({
     meta: [
       { charSet: "utf-8" },
-      {
-        name: "viewport",
-        content: "width=device-width, initial-scale=1, viewport-fit=cover",
-      },
+      { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
       { name: "theme-color", content: "#070706" },
       { name: "apple-mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-title", content: "Outdo" },
@@ -89,13 +81,12 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "twitter:card", content: "summary_large_image" },
     ],
     links: [
+      { rel: "stylesheet", href: appCss },
+      { rel: "preconnect", href: "https://fonts.googleapis.com" },
+      { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       {
         rel: "stylesheet",
-        href: appCss,
-      },
-      {
-        rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap",
+        href: "https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Sora:wght@600;700;800&display=swap",
       },
       { rel: "manifest", href: "/manifest.webmanifest" },
       { rel: "icon", href: "/favicon.ico", type: "image/x-icon" },
@@ -123,6 +114,8 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  const router = useRouter();
+  const pathname = useLocation({ select: (location) => location.pathname });
 
   useEffect(() => {
     const syncAppearance = () => {
@@ -147,10 +140,39 @@ function RootComponent() {
     };
   }, []);
 
+  useEffect(() => {
+    if (pathname === "/acesso") return;
+
+    const primary = ["/tarefas", "/foco", "/treinos"] as const;
+    const secondary = ["/metas", "/financas", "/sono", "/mapa", "/perfil", "/recompensas"] as const;
+
+    const warmPrimary = window.setTimeout(() => {
+      primary.forEach((to) => void router.preloadRoute({ to } as any));
+    }, 70);
+
+    const runSecondary = () => secondary.forEach((to) => void router.preloadRoute({ to } as any));
+    let idleId: number | undefined;
+    let fallbackId: number | undefined;
+
+    if ("requestIdleCallback" in window) {
+      idleId = (window as any).requestIdleCallback(runSecondary, { timeout: 1100 });
+    } else {
+      fallbackId = window.setTimeout(runSecondary, 650);
+    }
+
+    return () => {
+      window.clearTimeout(warmPrimary);
+      if (fallbackId) window.clearTimeout(fallbackId);
+      if (idleId && "cancelIdleCallback" in window) (window as any).cancelIdleCallback(idleId);
+    };
+  }, [pathname, router]);
+
+  const publicScreen = pathname === "/acesso";
+
   return (
     <QueryClientProvider client={queryClient}>
       <Outlet />
-      <BottomNav />
+      {publicScreen ? null : <BottomNav />}
     </QueryClientProvider>
   );
 }
