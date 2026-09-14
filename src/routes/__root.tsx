@@ -14,6 +14,8 @@ import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { applyAppearance, getStoredAppearance } from "../lib/appearance";
 import { BottomNav } from "../components/BottomNav";
+import { enforceOfficialDomain } from "../lib/domain-guard";
+import { hasAccess } from "../lib/access-guard";
 
 function NotFoundComponent() {
   return (
