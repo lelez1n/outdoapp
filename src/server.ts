@@ -1,5 +1,5 @@
 import "./lib/error-capture";
-import serverEntryModule from "@tanstack/react-start/server-entry";
+import * as serverEntryModule from "@tanstack/react-start/server-entry";
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
 
@@ -7,7 +7,7 @@ type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
 };
 
-const serverEntry = (serverEntryModule as unknown as { default?: ServerEntry }).default ?? (serverEntryModule as unknown as ServerEntry);
+const serverEntry = ((serverEntryModule as unknown as { default?: ServerEntry }).default ?? serverEntryModule) as ServerEntry;
 
 async function normalizeCatastrophicSsrResponse(response: Response): Promise<Response> {
   if (response.status < 500) return response;
