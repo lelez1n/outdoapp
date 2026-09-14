@@ -15,6 +15,7 @@ const moreItems: { to: string; label: string; detail: string; glyph: OutdoGlyphN
   { to: "/financas", label: "Finanças", detail: "Controle + IA", glyph: "finance" },
   { to: "/sono", label: "Sono", detail: "Consistência e rotina", glyph: "sleep" },
   { to: "/mapa", label: "Mapa", detail: "Áreas da sua vida", glyph: "map" },
+  { to: "/sugestoes", label: "Sugestões", detail: "Ajude a construir", glyph: "suggestion" },
   { to: "/perfil", label: "Perfil", detail: "Conta e preferências", glyph: "profile" },
   { to: "/recompensas", label: "Conquistas", detail: "Marcos e recompensas", glyph: "reward" },
 ];
