@@ -37,9 +37,12 @@ export function BottomNav() {
   return (
     <>
       {open ? (
-        <div className="fixed inset-0 z-[60] flex items-end bg-black/72 px-3 pb-24 backdrop-blur-sm" onClick={() => setOpen(false)}>
+        <div
+          className="nav-overlay-enter fixed inset-0 z-[60] flex items-end bg-background/72 px-3 pb-24 backdrop-blur-md"
+          onClick={() => setOpen(false)}
+        >
           <div
-            className="mx-auto w-full max-w-lg rounded-[28px] border border-primary/20 bg-card p-4 shadow-[0_30px_90px_rgba(0,0,0,0.65)]"
+            className="nav-sheet-enter mx-auto w-full max-w-lg rounded-[28px] border border-primary/20 bg-card/98 p-4 shadow-[0_30px_90px_rgba(0,0,0,0.42)]"
             onClick={(event) => event.stopPropagation()}
           >
             <div className="flex items-center justify-between px-1 pb-3">
@@ -51,7 +54,7 @@ export function BottomNav() {
                 type="button"
                 onClick={() => setOpen(false)}
                 aria-label="Fechar módulos"
-                className="grid h-10 w-10 place-items-center rounded-xl border border-border bg-secondary text-muted-foreground"
+                className="grid h-10 w-10 place-items-center rounded-xl border border-border bg-secondary text-muted-foreground transition-transform duration-150 active:scale-90"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -62,10 +65,11 @@ export function BottomNav() {
                 <Link
                   key={to}
                   to={to as any}
+                  preload="intent"
                   onClick={() => setOpen(false)}
-                  className="group rounded-2xl border border-border bg-background/65 p-3.5 transition-colors hover:border-primary/35 hover:bg-primary/5"
+                  className="group rounded-2xl border border-border bg-background/65 p-3.5 transition-[transform,border-color,background-color] duration-150 hover:border-primary/35 hover:bg-primary/5 active:scale-[0.98]"
                 >
-                  <div className="grid h-9 w-9 place-items-center rounded-xl bg-primary/10 text-primary">
+                  <div className="grid h-9 w-9 place-items-center rounded-xl bg-primary/10 text-primary transition-transform duration-150 group-active:scale-90">
                     <Icon className="h-4 w-4" />
                   </div>
                   <p className="mt-3 text-sm font-semibold">{label}</p>
@@ -78,13 +82,14 @@ export function BottomNav() {
       ) : null}
 
       <nav className="fixed inset-x-0 bottom-0 z-50 px-3 pb-[max(10px,env(safe-area-inset-bottom))]">
-        <div className="mx-auto flex max-w-xl items-stretch rounded-[24px] border border-white/10 bg-[#0d0d0d]/95 p-1.5 shadow-[0_18px_55px_rgba(0,0,0,0.58)] backdrop-blur-xl">
+        <div className="mx-auto flex max-w-xl items-stretch rounded-[24px] border border-border/90 bg-card/92 p-1.5 shadow-[0_18px_55px_rgba(0,0,0,0.34)] backdrop-blur-xl">
           {mainItems.map(({ to, label, Icon, exact }) => (
             <Link
               key={to}
               to={to as any}
+              preload="intent"
               activeOptions={{ exact: Boolean(exact) }}
-              className="group flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-[18px] py-2.5 text-muted-foreground transition-all data-[status=active]:bg-primary/10 data-[status=active]:text-primary"
+              className="group flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-[18px] py-2.5 text-muted-foreground transition-[transform,background-color,color] duration-150 active:scale-[0.96] data-[status=active]:bg-primary/10 data-[status=active]:text-primary"
             >
               <Icon className="h-[18px] w-[18px] shrink-0" strokeWidth={1.9} />
               <span className="truncate text-[9px] font-medium group-data-[status=active]:font-semibold">
@@ -96,7 +101,7 @@ export function BottomNav() {
           <button
             type="button"
             onClick={() => setOpen(true)}
-            className="flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-[18px] py-2.5 text-muted-foreground transition-all active:bg-primary/10 active:text-primary"
+            className="flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-[18px] py-2.5 text-muted-foreground transition-[transform,background-color,color] duration-150 active:scale-[0.96] active:bg-primary/10 active:text-primary"
           >
             <Grid2X2 className="h-[18px] w-[18px]" strokeWidth={1.9} />
             <span className="text-[9px] font-medium">Mais</span>
