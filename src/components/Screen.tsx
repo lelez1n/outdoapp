@@ -7,9 +7,7 @@ export function Screen({ children }: { children: ReactNode }) {
     <main className="page-enter relative z-10 mx-auto min-h-screen w-full max-w-3xl px-4 pt-4 pb-28 sm:px-6 sm:pt-6">
       <div className="mb-7 flex items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <div className="outdo-mark-shell grid h-10 w-10 place-items-center text-primary">
-            <img src={outdoLogo} alt="Logo Outdo" className="h-7 w-7 object-contain" />
-          </div>
+          <img src={outdoLogo} alt="Logo Outdo" className="h-11 w-11 object-contain" />
           <div className="leading-none">
             <p className="font-display text-[13px] font-extrabold tracking-[0.18em]">OUTDO</p>
             <p className="mt-1 font-mono text-[8px] tracking-[0.18em] text-muted-foreground uppercase">SYSTEM / 01</p>
