@@ -18,7 +18,7 @@ import {
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Hoje — Outdo" },
+      { title: "Outdo App" },
       { name: "description", content: "Hábitos, foco e progresso diário no Outdo." },
     ],
   }),
