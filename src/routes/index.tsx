@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, Plus, Trash2 } from "lucide-react";
 import { Screen, ScreenHeader, Segmented } from "@/components/Screen";
 import { OutdoGlyph, habitGlyphFromName, type OutdoGlyphName } from "@/components/OutdoBrand";
+import { WeeklyLineChart } from "@/components/WeeklyLineChart";
 import {
   SHORT_MONTHS,
   WEEKDAYS,
@@ -79,6 +80,10 @@ function Habitos() {
   const perf = days.map((day) => {
     const done = log[todayKey(day)] ?? [];
     return habits.length ? done.length / habits.length : 0;
+  });
+  const performancePoints = perf.map((value) => {
+    const signal = habitSignal(Math.round(value * 100));
+    return { value, color: signal.color, label: signal.label === "sem registro" ? "—" : signal.label };
   });
 
   const toggle = (id: string) =>
@@ -161,19 +166,12 @@ function Habitos() {
       )}
 
       <section className="card-surface mt-6 p-4">
-        <div className="flex items-center justify-between"><h2 className="font-display text-lg font-extrabold">Ritmo da semana</h2><span className="text-[10px] text-muted-foreground">7 dias</span></div>
-        <div className="mt-5 flex h-28 items-end gap-2">
-          {perf.map((value, index) => {
-            const pct = Math.round(value * 100);
-            const signal = habitSignal(pct);
-            return (
-              <div key={index} className="flex flex-1 flex-col items-center justify-end gap-2">
-                <div className="flex h-20 w-full items-end overflow-hidden rounded-lg bg-secondary/70"><div className="w-full transition-[height] duration-150" style={{ height: `${Math.max(value * 100, 5)}%`, backgroundColor: signal.color }} /></div>
-                <span className="text-[9px] text-muted-foreground">{WEEKDAYS[index]}</span>
-                <span className="text-[8px] font-semibold" style={{ color: signal.color }}>{signal.label}</span>
-              </div>
-            );
-          })}
+        <div className="flex items-center justify-between gap-3">
+          <div><p className="outdo-eyebrow">DESEMPENHO</p><h2 className="mt-1 font-display text-lg font-extrabold">Ritmo da semana</h2></div>
+          <span className="text-[10px] text-muted-foreground">7 dias</span>
+        </div>
+        <div className="mt-4">
+          <WeeklyLineChart points={performancePoints} labels={WEEKDAYS} ariaLabel="Desempenho semanal dos hábitos" />
         </div>
       </section>
 
