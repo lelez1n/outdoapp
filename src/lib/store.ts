@@ -13,10 +13,11 @@ export function useStored<T>(key: string, initial: T) {
       const { data: sessionData } = await supabase.auth.getSession();
       const userId = sessionData.session?.user.id ?? null;
       userIdRef.current = userId;
+      const legacyKey = `outdo:${key}`;
 
       let legacyValue: T | undefined;
       try {
-        const legacyRaw = localStorage.getItem(`outdo:${key}`);
+        const legacyRaw = localStorage.getItem(legacyKey);
         if (legacyRaw) legacyValue = JSON.parse(legacyRaw) as T;
       } catch {
         /* ignore malformed legacy data */
@@ -46,11 +47,22 @@ export function useStored<T>(key: string, initial: T) {
       if (!error && data?.value !== undefined) {
         const remoteValue = data.value as T;
         if (!cancelled) setValue(remoteValue);
-        try { localStorage.setItem(localKey, JSON.stringify(remoteValue)); } catch { /* cache is best effort */ }
+        try {
+          localStorage.setItem(localKey, JSON.stringify(remoteValue));
+          localStorage.removeItem(legacyKey);
+        } catch {
+          /* cache is best effort */
+        }
       } else if (!error && legacyValue !== undefined) {
         if (!cancelled) setValue(legacyValue);
         try { localStorage.setItem(localKey, JSON.stringify(legacyValue)); } catch { /* cache is best effort */ }
-        await supabase.from("user_kv").upsert({ user_id: userId, key, value: legacyValue as any }, { onConflict: "user_id,key" });
+        const { error: migrationError } = await supabase.from("user_kv").upsert(
+          { user_id: userId, key, value: legacyValue as any },
+          { onConflict: "user_id,key" },
+        );
+        if (!migrationError) {
+          try { localStorage.removeItem(legacyKey); } catch { /* ignore */ }
+        }
       }
 
       if (!cancelled) setLoaded(true);
