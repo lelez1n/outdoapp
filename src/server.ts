@@ -33,17 +33,47 @@ function isH3SwallowedErrorBody(body: string): boolean {
   }
 }
 
-function withAssetCache(request: Request, response: Response) {
+function withCachePolicy(request: Request, response: Response) {
   if (!response.ok) return response;
   const url = new URL(request.url);
-  const isStaticAsset =
-    url.pathname.startsWith("/_build/") ||
-    /\.(?:js|css|png|jpg|jpeg|webp|svg|ico|woff2?|webmanifest)$/i.test(url.pathname);
-
-  if (!isStaticAsset) return response;
-
   const headers = new Headers(response.headers);
-  headers.set("Cache-Control", "public, max-age=31536000, immutable");
+
+  if (url.pathname.startsWith("/_build/")) {
+    headers.set("Cache-Control", "public, max-age=31536000, immutable");
+  } else if (/\.(?:png|jpg|jpeg|webp|svg|ico|woff2?)$/i.test(url.pathname)) {
+    headers.set("Cache-Control", "public, max-age=3600, stale-while-revalidate=86400");
+  } else if (url.pathname === "/manifest.webmanifest") {
+    headers.set("Cache-Control", "public, max-age=300, must-revalidate");
+  } else if (url.pathname === "/acesso") {
+    headers.set("Cache-Control", "no-store, max-age=0");
+  }
+
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
+
+function withSecurityHeaders(request: Request, response: Response) {
+  const headers = new Headers(response.headers);
+  const url = new URL(request.url);
+
+  headers.set("X-Content-Type-Options", "nosniff");
+  headers.set("X-Frame-Options", "DENY");
+  headers.set("Referrer-Policy", "no-referrer");
+  headers.set("Permissions-Policy", "camera=(self), microphone=(), geolocation=(), payment=()");
+  headers.set("Cross-Origin-Opener-Policy", "same-origin");
+  headers.set("Cross-Origin-Resource-Policy", "same-origin");
+  headers.set(
+    "Content-Security-Policy",
+    "base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; upgrade-insecure-requests",
+  );
+
+  if (url.protocol === "https:") {
+    headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+  }
+
   return new Response(response.body, {
     status: response.status,
     statusText: response.statusText,
@@ -56,13 +86,17 @@ export default {
     try {
       const response = await serverEntry.fetch(request, env, ctx);
       const normalized = await normalizeCatastrophicSsrResponse(response);
-      return withAssetCache(request, normalized);
+      const cached = withCachePolicy(request, normalized);
+      return withSecurityHeaders(request, cached);
     } catch (error) {
       console.error(error);
-      return new Response(renderErrorPage(), {
-        status: 500,
-        headers: { "content-type": "text/html; charset=utf-8" },
-      });
+      return withSecurityHeaders(
+        request,
+        new Response(renderErrorPage(), {
+          status: 500,
+          headers: { "content-type": "text/html; charset=utf-8" },
+        }),
+      );
     }
   },
 };
