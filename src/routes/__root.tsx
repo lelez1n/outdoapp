@@ -8,14 +8,14 @@ import {
   HeadContent,
   Scripts,
 } from "@tanstack/react-router";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { applyAppearance, getStoredAppearance } from "../lib/appearance";
 import { BottomNav } from "../components/BottomNav";
 import { enforceOfficialDomain } from "../lib/domain-guard";
-import { getAccessState } from "../lib/access-guard";
+import { getAccessState, useAccessState } from "../lib/access-guard";
 import { supabase } from "../lib/supabase";
 
 function NotFoundComponent() {
@@ -97,9 +97,7 @@ function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
   const pathname = useLocation({ select: (location) => location.pathname });
-  const [accessReady, setAccessReady] = useState(false);
-  const [accessAllowed, setAccessAllowed] = useState(false);
-  const [financeAllowed, setFinanceAllowed] = useState(false);
+  const access = useAccessState();
 
   useEffect(() => { enforceOfficialDomain(); }, []);
 
@@ -124,49 +122,82 @@ function RootComponent() {
 
   useEffect(() => {
     let cancelled = false;
-    const publicScreen = pathname === "/acesso";
+    let validating = false;
+    let lastValidation = 0;
 
-    const validate = async () => {
-      setAccessReady(false);
-      const access = await getAccessState();
-      if (cancelled) return;
-      setAccessAllowed(access.app);
-      setFinanceAllowed(access.finance_ai);
-      setAccessReady(true);
-
-      if (!publicScreen && !access.app) {
-        void router.navigate({ to: "/acesso", replace: true });
-      } else if (pathname === "/financas" && access.app && !access.finance_ai) {
-        void router.navigate({ to: "/", replace: true });
-      } else if (publicScreen && access.app) {
-        void router.navigate({ to: "/", replace: true });
+    const validate = async (force = false) => {
+      const now = Date.now();
+      if (cancelled || validating || (!force && now - lastValidation < 15_000)) return;
+      validating = true;
+      try {
+        await getAccessState();
+        lastValidation = Date.now();
+      } finally {
+        validating = false;
       }
     };
 
-    void validate();
-    const { data: listener } = supabase.auth.onAuthStateChange(() => { void validate(); });
+    void validate(true);
+
+    const { data: listener } = supabase.auth.onAuthStateChange(() => {
+      window.setTimeout(() => { void validate(true); }, 0);
+    });
+
+    const revalidateIfNeeded = () => { void validate(false); };
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") revalidateIfNeeded();
+    };
+
+    window.addEventListener("focus", revalidateIfNeeded);
+    document.addEventListener("visibilitychange", onVisibility);
+
     return () => {
       cancelled = true;
       listener.subscription.unsubscribe();
+      window.removeEventListener("focus", revalidateIfNeeded);
+      document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [pathname, router]);
+  }, []);
 
   useEffect(() => {
-    if (!accessAllowed || pathname === "/acesso") return;
-    const timer = window.setTimeout(() => {
-      (["/sono", "/treinos", "/foco"] as const).forEach((to) => { void router.preloadRoute({ to } as any); });
-    }, 350);
-    return () => window.clearTimeout(timer);
-  }, [accessAllowed, pathname, router]);
+    if (!access.ready) return;
+    const publicScreen = pathname === "/acesso";
+
+    if (!publicScreen && !access.app) {
+      void router.navigate({ to: "/acesso", replace: true });
+    } else if (publicScreen && access.app) {
+      void router.navigate({ to: "/", replace: true });
+    }
+  }, [access.app, access.ready, pathname, router]);
+
+  useEffect(() => {
+    if (!access.app) return;
+
+    const primaryTimer = window.setTimeout(() => {
+      (["/sono", "/treinos", "/foco"] as const).forEach((to) => {
+        void router.preloadRoute({ to } as any);
+      });
+    }, 180);
+
+    const secondaryTimer = window.setTimeout(() => {
+      (["/tarefas", "/metas", "/financas", "/mapa", "/sugestoes", "/perfil", "/recompensas"] as const).forEach((to) => {
+        void router.preloadRoute({ to } as any);
+      });
+    }, 750);
+
+    return () => {
+      window.clearTimeout(primaryTimer);
+      window.clearTimeout(secondaryTimer);
+    };
+  }, [access.app, router]);
 
   const publicScreen = pathname === "/acesso";
-  const blockedFinance = pathname === "/financas" && accessReady && accessAllowed && !financeAllowed;
-  const canRender = publicScreen || (accessReady && accessAllowed && !blockedFinance);
+  const canRender = publicScreen || (access.ready && access.app);
 
   return (
     <QueryClientProvider client={queryClient}>
       {canRender ? <Outlet /> : <div className="min-h-[100dvh] bg-background" />}
-      {!publicScreen && accessReady && accessAllowed ? <BottomNav /> : null}
+      {!publicScreen && access.ready && access.app ? <BottomNav /> : null}
     </QueryClientProvider>
   );
 }
