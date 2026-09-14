@@ -5,15 +5,15 @@ import { OutdoGlyph, type OutdoGlyphName } from "@/components/OutdoBrand";
 
 const mainItems: { to: string; label: string; glyph: OutdoGlyphName; exact?: boolean }[] = [
   { to: "/", label: "Hoje", glyph: "today", exact: true },
-  { to: "/tarefas", label: "Tarefas", glyph: "task" },
-  { to: "/foco", label: "Foco", glyph: "focus" },
+  { to: "/sono", label: "Sono", glyph: "sleep" },
   { to: "/treinos", label: "Treino", glyph: "training" },
+  { to: "/foco", label: "Foco", glyph: "focus" },
 ];
 
 const moreItems: { to: string; label: string; detail: string; glyph: OutdoGlyphName }[] = [
+  { to: "/tarefas", label: "Tarefas", detail: "Hoje, futuras e atrasadas", glyph: "task" },
   { to: "/metas", label: "Metas", detail: "Progresso visível", glyph: "goal" },
   { to: "/financas", label: "Finanças", detail: "Controle + IA", glyph: "finance" },
-  { to: "/sono", label: "Sono", detail: "Consistência e rotina", glyph: "sleep" },
   { to: "/mapa", label: "Mapa", detail: "Áreas da sua vida", glyph: "map" },
   { to: "/sugestoes", label: "Sugestões", detail: "Ajude a construir", glyph: "suggestion" },
   { to: "/perfil", label: "Perfil", detail: "Conta e preferências", glyph: "profile" },
