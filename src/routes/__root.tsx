@@ -24,6 +24,15 @@ import { getAccessState, useAccessState } from "../lib/access-guard";
 import { supabase } from "../lib/supabase";
 import { useStored } from "../lib/store";
 
+function setBootShield(visible: boolean) {
+  if (typeof document === "undefined") return;
+  const shield = document.getElementById("outdo-access-shield");
+  if (!shield) return;
+  shield.style.opacity = visible ? "1" : "0";
+  shield.style.visibility = visible ? "visible" : "hidden";
+  shield.style.pointerEvents = visible ? "auto" : "none";
+}
+
 function NotFoundComponent() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
@@ -46,6 +55,7 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
   const router = useRouter();
 
   useEffect(() => {
+    setBootShield(false);
     reportLovableError(error, { boundary: "tanstack_root_error_component" });
   }, [error]);
 
@@ -103,7 +113,11 @@ function RootShell({ children }: { children: ReactNode }) {
   return (
     <html lang="pt-BR">
       <head><HeadContent /></head>
-      <body>{children}<Scripts /></body>
+      <body>
+        <div id="outdo-access-shield" aria-hidden="true" />
+        {children}
+        <Scripts />
+      </body>
     </html>
   );
 }
@@ -162,11 +176,13 @@ function RootComponent() {
       }
     };
 
+    setBootShield(true);
     setFreshAccessChecked(false);
     void validate(true, true);
 
-    const { data: listener } = supabase.auth.onAuthStateChange((event) => {
-      if (event === "SIGNED_OUT") setFreshAccessChecked(false);
+    const { data: listener } = supabase.auth.onAuthStateChange(() => {
+      setBootShield(true);
+      setFreshAccessChecked(false);
       window.setTimeout(() => { void validate(true, true); }, 0);
     });
 
@@ -174,11 +190,12 @@ function RootComponent() {
     const onVisibility = () => {
       if (document.visibilityState === "visible") void validate(true, true);
     };
-    const onPageHide = (event: PageTransitionEvent) => {
-      if (event.persisted) setFreshAccessChecked(false);
+    const onPageHide = () => {
+      setBootShield(true);
+      setFreshAccessChecked(false);
     };
-    const onPageShow = (event: PageTransitionEvent) => {
-      if (!event.persisted) return;
+    const onPageShow = () => {
+      setBootShield(true);
       setFreshAccessChecked(false);
       void validate(true, true);
     };
@@ -199,18 +216,29 @@ function RootComponent() {
   }, []);
 
   useEffect(() => {
-    if (!freshAccessChecked || !access.ready) return;
-    const publicScreen = pathname === "/acesso";
-
-    if (!publicScreen && !access.app) {
-      void router.navigate({ to: "/acesso", replace: true });
-    } else if (publicScreen && access.app) {
-      void router.navigate({ to: "/", replace: true });
+    if (!freshAccessChecked || !access.ready) {
+      setBootShield(true);
+      return;
     }
+
+    const publicScreen = pathname === "/acesso";
+    if (!publicScreen && !access.app) {
+      setBootShield(true);
+      void router.navigate({ to: "/acesso", replace: true });
+      return;
+    }
+
+    if (publicScreen && access.app) {
+      setBootShield(true);
+      void router.navigate({ to: "/", replace: true });
+      return;
+    }
+
+    setBootShield(false);
   }, [access.app, access.ready, freshAccessChecked, pathname, router]);
 
   useEffect(() => {
-    const ready = pathname === "/acesso" || (freshAccessChecked && access.ready && access.app);
+    const ready = freshAccessChecked && access.ready;
     if (ready) {
       setAccessTakingLong(false);
       return;
@@ -218,7 +246,7 @@ function RootComponent() {
 
     const timer = window.setTimeout(() => setAccessTakingLong(true), 5000);
     return () => window.clearTimeout(timer);
-  }, [access.app, access.ready, freshAccessChecked, pathname]);
+  }, [access.ready, freshAccessChecked]);
 
   useEffect(() => {
     if (!freshAccessChecked || !access.app) return;
