@@ -1,12 +1,13 @@
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { Check, ChevronDown, ChevronUp, LockKeyhole, SlidersHorizontal, X } from "lucide-react";
+import { ChevronDown, ChevronUp, LockKeyhole, Minus, SlidersHorizontal, X } from "lucide-react";
 import { OutdoGlyph, type OutdoGlyphName } from "@/components/OutdoBrand";
 import { useAccessState } from "@/lib/access-guard";
 import { useStored } from "@/lib/store";
 
 type ShortcutId = "tarefas" | "sono" | "treinos" | "foco" | "financas" | "metas" | "mapa" | "recompensas";
 type NavItem = { id: ShortcutId; to: string; label: string; detail: string; glyph: OutdoGlyphName };
+type FixedItem = { to: string; label: string; detail: string; glyph: OutdoGlyphName };
 
 const shortcutModules: NavItem[] = [
   { id: "tarefas", to: "/tarefas", label: "Tarefas", detail: "Hoje, futuras e atrasadas", glyph: "task" },
@@ -19,7 +20,7 @@ const shortcutModules: NavItem[] = [
   { id: "recompensas", to: "/recompensas", label: "Conquistas", detail: "Marcos e recompensas", glyph: "reward" },
 ];
 
-const fixedMoreItems: { to: string; label: string; detail: string; glyph: OutdoGlyphName }[] = [
+const fixedMoreItems: FixedItem[] = [
   { to: "/sugestoes", label: "Sugestões", detail: "Ajude a construir", glyph: "suggestion" },
   { to: "/perfil", label: "Perfil", detail: "Conta e preferências", glyph: "profile" },
 ];
@@ -43,7 +44,6 @@ export function BottomNav() {
     .map((id) => shortcutModules.find((item) => item.id === id))
     .filter((item): item is NavItem => Boolean(item));
   const unselectedModules = shortcutModules.filter((item) => !selectedIds.includes(item.id));
-  const moreItems = [...unselectedModules, ...fixedMoreItems];
 
   const closeSheet = () => {
     setOpen(false);
@@ -79,7 +79,7 @@ export function BottomNav() {
           onClick={closeSheet}
         >
           <div
-            className="nav-sheet-enter mx-auto w-full max-w-lg overflow-hidden rounded-[5px_22px_22px_22px] border border-primary/20 bg-card p-4 shadow-[0_14px_38px_rgba(0,0,0,0.28)]"
+            className="nav-sheet-enter no-scrollbar mx-auto max-h-[80dvh] w-full max-w-lg overflow-y-auto rounded-[5px_22px_22px_22px] border border-primary/20 bg-card p-4 shadow-[0_14px_38px_rgba(0,0,0,0.28)]"
             onClick={(event) => event.stopPropagation()}
           >
             <div className="flex items-center justify-between px-1 pb-3">
@@ -126,9 +126,35 @@ export function BottomNav() {
                             <p className="mt-0.5 text-[9px] text-muted-foreground">posição {index + 1}</p>
                           </div>
                           <div className="flex items-center gap-1">
-                            <button type="button" disabled={index === 0} onClick={() => moveShortcut(item.id, -1)} className="grid h-8 w-8 place-items-center rounded-lg border border-border text-muted-foreground disabled:opacity-25" aria-label={`Mover ${item.label} para a esquerda`}><ChevronUp className="h-3.5 w-3.5 -rotate-90" /></button>
-                            <button type="button" disabled={index === selectedItems.length - 1} onClick={() => moveShortcut(item.id, 1)} className="grid h-8 w-8 place-items-center rounded-lg border border-border text-muted-foreground disabled:opacity-25" aria-label={`Mover ${item.label} para a direita`}><ChevronDown className="h-3.5 w-3.5 -rotate-90" /></button>
-                            <button type="button" onClick={() => toggleShortcut(item.id)} className="grid h-8 w-8 place-items-center rounded-lg border border-primary/25 bg-primary/10 text-primary" aria-label={`Remover ${item.label} dos atalhos`}><Check className="h-3.5 w-3.5" /></button>
+                            <button
+                              type="button"
+                              disabled={index === 0}
+                              onClick={() => moveShortcut(item.id, -1)}
+                              className="grid h-8 w-8 place-items-center rounded-lg border border-border text-muted-foreground disabled:opacity-25"
+                              aria-label={`Mover ${item.label} para cima`}
+                              title="Mover para cima"
+                            >
+                              <ChevronUp className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={index === selectedItems.length - 1}
+                              onClick={() => moveShortcut(item.id, 1)}
+                              className="grid h-8 w-8 place-items-center rounded-lg border border-border text-muted-foreground disabled:opacity-25"
+                              aria-label={`Mover ${item.label} para baixo`}
+                              title="Mover para baixo"
+                            >
+                              <ChevronDown className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => toggleShortcut(item.id)}
+                              className="grid h-8 w-8 place-items-center rounded-lg border border-destructive/25 bg-destructive/[0.07] text-destructive"
+                              aria-label={`Remover ${item.label} dos atalhos`}
+                              title="Remover atalho"
+                            >
+                              <Minus className="h-3.5 w-3.5" />
+                            </button>
                           </div>
                         </div>
                       );
@@ -175,28 +201,46 @@ export function BottomNav() {
                   <span className="font-mono text-[9px] text-primary">{selectedItems.length}/4</span>
                 </button>
 
-                <div className="grid grid-cols-2 gap-2">
-                  {moreItems.map(({ to, label, detail, glyph }, index) => {
-                    const previewOnly = to === "/financas" && access.ready && !access.finance_ai;
-                    return (
-                      <Link
-                        key={to}
-                        to={to as any}
-                        preload="intent"
-                        onClick={closeSheet}
-                        className="group relative overflow-hidden rounded-[4px_15px_15px_15px] border border-border bg-background/65 p-3.5 transition-[transform,border-color,background-color] duration-100 hover:border-primary/35 hover:bg-primary/5 active:scale-[0.985]"
-                      >
-                        {previewOnly ? (
-                          <span className="absolute right-2 top-2 grid h-5 w-5 place-items-center rounded-full bg-primary/10 text-primary"><LockKeyhole className="h-3 w-3" /></span>
-                        ) : (
-                          <span className="absolute right-2 top-2 font-mono text-[8px] text-muted-foreground/55">{String(index + 1).padStart(2, "0")}</span>
-                        )}
-                        <div className="outdo-glyph-box h-9 w-9 text-primary"><OutdoGlyph name={glyph} className="h-4 w-4" /></div>
-                        <p className="mt-3 text-sm font-bold">{label}</p>
-                        <p className="mt-0.5 text-[10px] leading-snug text-muted-foreground">{previewOnly ? "Prévia do módulo" : detail}</p>
-                      </Link>
-                    );
-                  })}
+                {unselectedModules.length ? (
+                  <div className="grid grid-cols-2 gap-2">
+                    {unselectedModules.map(({ to, label, detail, glyph }, index) => {
+                      const previewOnly = to === "/financas" && access.ready && !access.finance_ai;
+                      return (
+                        <Link
+                          key={to}
+                          to={to as any}
+                          preload="intent"
+                          onClick={closeSheet}
+                          className="group relative overflow-hidden rounded-[4px_15px_15px_15px] border border-border bg-background/65 p-3.5 transition-[transform,border-color,background-color] duration-100 hover:border-primary/35 hover:bg-primary/5 active:scale-[0.985]"
+                        >
+                          {previewOnly ? (
+                            <span className="absolute right-2 top-2 grid h-5 w-5 place-items-center rounded-full bg-primary/10 text-primary"><LockKeyhole className="h-3 w-3" /></span>
+                          ) : (
+                            <span className="absolute right-2 top-2 font-mono text-[8px] text-muted-foreground/55">{String(index + 1).padStart(2, "0")}</span>
+                          )}
+                          <div className="outdo-glyph-box h-9 w-9 text-primary"><OutdoGlyph name={glyph} className="h-4 w-4" /></div>
+                          <p className="mt-3 text-sm font-bold">{label}</p>
+                          <p className="mt-0.5 text-[10px] leading-snug text-muted-foreground">{previewOnly ? "Prévia do módulo" : detail}</p>
+                        </Link>
+                      );
+                    })}
+                  </div>
+                ) : null}
+
+                <div className={`${unselectedModules.length ? "mt-2" : ""} grid grid-cols-2 gap-2`}>
+                  {fixedMoreItems.map(({ to, label, detail, glyph }) => (
+                    <Link
+                      key={to}
+                      to={to as any}
+                      preload="intent"
+                      onClick={closeSheet}
+                      className="group relative overflow-hidden rounded-[4px_15px_15px_15px] border border-border bg-background/65 p-3.5 transition-[transform,border-color,background-color] duration-100 hover:border-primary/35 hover:bg-primary/5 active:scale-[0.985]"
+                    >
+                      <div className="outdo-glyph-box h-9 w-9 text-primary"><OutdoGlyph name={glyph} className="h-4 w-4" /></div>
+                      <p className="mt-3 text-sm font-bold">{label}</p>
+                      <p className="mt-0.5 text-[10px] leading-snug text-muted-foreground">{detail}</p>
+                    </Link>
+                  ))}
                 </div>
               </>
             )}
