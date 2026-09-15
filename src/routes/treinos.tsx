@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   Camera,
   Check,
@@ -97,6 +98,7 @@ function TreinoTab() {
   const [selected, setSelected] = useState(workouts[0]?.id ?? "tA");
   const [exerciseName, setExerciseName] = useState("");
   const [rest, setRest] = useState<RestState>(null);
+  const [restDetailsOpen, setRestDetailsOpen] = useState(false);
   const [photoOpen, setPhotoOpen] = useState<string | null>(null);
 
   useEffect(() => {
@@ -173,9 +175,16 @@ function TreinoTab() {
 
   useEffect(() => {
     if (rest?.remaining !== 0) return;
-    const timer = window.setTimeout(() => setRest(null), 1800);
+    const timer = window.setTimeout(() => {
+      setRestDetailsOpen(false);
+      setRest(null);
+    }, 2200);
     return () => window.clearTimeout(timer);
   }, [rest?.remaining]);
+
+  useEffect(() => {
+    if (!rest) setRestDetailsOpen(false);
+  }, [rest]);
 
   const updateWorkout = (updater: (workout: Workout) => Workout) =>
     setWorkouts((prev) => prev.map((item) => (item.id === selected ? updater(item) : item)));
@@ -229,6 +238,7 @@ function TreinoTab() {
     }
 
     const total = Math.max(15, exercise.restSeconds);
+    setRestDetailsOpen(false);
     setRest({
       exerciseId: exercise.id,
       exerciseName: exercise.name,
@@ -323,7 +333,18 @@ function TreinoTab() {
         )}
       </div>
 
-      {rest ? <CompactRestTimer rest={rest} onClose={() => setRest(null)} /> : null}
+      {rest ? (
+        <RestTimerPortal
+          rest={rest}
+          detailsOpen={restDetailsOpen}
+          onOpenDetails={() => setRestDetailsOpen(true)}
+          onCloseDetails={() => setRestDetailsOpen(false)}
+          onCancel={() => {
+            setRestDetailsOpen(false);
+            setRest(null);
+          }}
+        />
+      ) : null}
 
       {photoOpen ? (
         <div
@@ -349,42 +370,114 @@ function TreinoTab() {
   );
 }
 
-function CompactRestTimer({ rest, onClose }: { rest: NonNullable<RestState>; onClose: () => void }) {
-  const size = 66;
-  const stroke = 4;
+function RestRing({ rest, size, stroke }: { rest: NonNullable<RestState>; size: number; stroke: number }) {
   const radius = (size - stroke) / 2;
   const circumference = 2 * Math.PI * radius;
   const fraction = rest.total > 0 ? Math.max(0, Math.min(1, rest.remaining / rest.total)) : 0;
   const dashOffset = circumference * (1 - fraction);
 
   return (
-    <button
-      type="button"
-      onClick={onClose}
-      aria-label={`Descanso ${rest.exerciseName}: ${formatRest(rest.remaining)} restantes. Toque para fechar.`}
-      className={`fixed bottom-[94px] left-3 z-[60] grid h-[70px] w-[70px] place-items-center rounded-full border bg-card/95 shadow-[0_10px_28px_rgba(0,0,0,0.34)] backdrop-blur ${rest.remaining === 0 ? "border-success/60" : "border-primary/30"}`}
-    >
-      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="absolute inset-0 m-auto -rotate-90" aria-hidden="true">
-        <circle cx={size / 2} cy={size / 2} r={radius} fill="none" stroke="currentColor" strokeWidth={stroke} className="text-secondary" />
-        <circle
-          cx={size / 2}
-          cy={size / 2}
-          r={radius}
-          fill="none"
-          stroke="currentColor"
-          strokeWidth={stroke}
-          strokeLinecap="round"
-          strokeDasharray={circumference}
-          strokeDashoffset={dashOffset}
-          className={rest.remaining === 0 ? "text-success" : "text-primary"}
-          style={{ transition: "stroke-dashoffset 240ms linear" }}
-        />
-      </svg>
-      <span className="relative z-10 grid place-items-center text-center">
-        <TimerReset className={`h-3.5 w-3.5 ${rest.remaining === 0 ? "text-success" : "text-primary"}`} />
-        <span className="mt-0.5 font-mono text-[9px] font-bold tabular-nums text-foreground">{rest.remaining === 0 ? "OK" : formatRest(rest.remaining)}</span>
-      </span>
-    </button>
+    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="absolute inset-0 m-auto -rotate-90" aria-hidden="true">
+      <circle cx={size / 2} cy={size / 2} r={radius} fill="none" stroke="currentColor" strokeWidth={stroke} className="text-secondary" />
+      <circle
+        cx={size / 2}
+        cy={size / 2}
+        r={radius}
+        fill="none"
+        stroke="currentColor"
+        strokeWidth={stroke}
+        strokeLinecap="round"
+        strokeDasharray={circumference}
+        strokeDashoffset={dashOffset}
+        className={rest.remaining === 0 ? "text-success" : "text-primary"}
+        style={{ transition: "stroke-dashoffset 240ms linear" }}
+      />
+    </svg>
+  );
+}
+
+function RestTimerPortal({
+  rest,
+  detailsOpen,
+  onOpenDetails,
+  onCloseDetails,
+  onCancel,
+}: {
+  rest: NonNullable<RestState>;
+  detailsOpen: boolean;
+  onOpenDetails: () => void;
+  onCloseDetails: () => void;
+  onCancel: () => void;
+}) {
+  if (typeof document === "undefined") return null;
+
+  const compactSize = 66;
+  const detailSize = 230;
+
+  return createPortal(
+    <>
+      <button
+        type="button"
+        onClick={onOpenDetails}
+        aria-label={`Descanso ${rest.exerciseName}: ${formatRest(rest.remaining)} restantes. Abrir cronômetro.`}
+        className={`fixed left-3 z-[80] grid h-[70px] w-[70px] place-items-center rounded-full border bg-card/95 shadow-[0_10px_28px_rgba(0,0,0,0.34)] backdrop-blur ${rest.remaining === 0 ? "border-success/60" : "border-primary/30"}`}
+        style={{ bottom: "calc(92px + env(safe-area-inset-bottom))" }}
+      >
+        <RestRing rest={rest} size={compactSize} stroke={4} />
+        <span className="relative z-10 grid place-items-center text-center">
+          <TimerReset className={`h-3.5 w-3.5 ${rest.remaining === 0 ? "text-success" : "text-primary"}`} />
+          <span className="mt-0.5 font-mono text-[9px] font-bold tabular-nums text-foreground">{rest.remaining === 0 ? "OK" : formatRest(rest.remaining)}</span>
+        </span>
+      </button>
+
+      {detailsOpen ? (
+        <div
+          className="fixed inset-0 z-[140] flex items-center justify-center bg-black/78 px-4 py-6 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Cronômetro de descanso"
+          onClick={onCloseDetails}
+        >
+          <div
+            className="w-full max-w-sm rounded-[5px_24px_24px_24px] border border-primary/25 bg-card p-5 shadow-2xl"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="outdo-eyebrow">DESCANSO / SÉRIE</p>
+                <h2 className="mt-1 truncate font-display text-xl font-extrabold">{rest.exerciseName}</h2>
+              </div>
+              <button type="button" onClick={onCloseDetails} className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-secondary text-muted-foreground" aria-label="Fechar cronômetro detalhado">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="relative mx-auto mt-5 grid h-[238px] w-[238px] place-items-center rounded-full">
+              <RestRing rest={rest} size={detailSize} stroke={8} />
+              <div className="relative z-10 text-center">
+                <TimerReset className={`mx-auto h-6 w-6 ${rest.remaining === 0 ? "text-success" : "text-primary"}`} />
+                <p className="mt-3 font-display text-5xl font-extrabold tabular-nums">{formatRest(rest.remaining)}</p>
+                <p className="mt-2 text-[10px] text-muted-foreground">de {formatRest(rest.total)}</p>
+              </div>
+            </div>
+
+            <p className="mt-2 text-center text-xs text-muted-foreground">
+              {rest.remaining === 0 ? "Descanso concluído. Próxima série." : "O cronômetro continua mesmo se você fechar esta tela."}
+            </p>
+
+            <div className="mt-5 grid grid-cols-2 gap-2">
+              <button type="button" onClick={onCloseDetails} className="rounded-xl border border-border bg-secondary py-3 text-xs font-bold text-foreground">
+                Continuar treino
+              </button>
+              <button type="button" onClick={onCancel} className="rounded-xl border border-destructive/25 bg-destructive/[0.07] py-3 text-xs font-bold text-destructive">
+                Cancelar descanso
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </>,
+    document.body,
   );
 }
 
