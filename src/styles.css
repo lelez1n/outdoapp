@@ -219,7 +219,7 @@
   overflow: hidden;
   background: linear-gradient(115deg, color-mix(in oklab, var(--color-primary) 9%, var(--color-card)), var(--color-card) 52%);
   border: 1px solid color-mix(in oklab, var(--color-primary) 36%, var(--color-border));
-  border-radius: 5px 22px 22px 18px;
+  border-radius: 5px 22px 22px 22px;
   box-shadow: 0 8px 22px rgba(0, 0, 0, 0.14);
 }
 
