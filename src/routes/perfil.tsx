@@ -41,6 +41,7 @@ const SUPPORT_URL =
 
 const MODES: { id: AppearanceMode; label: string; Icon: typeof Moon }[] = [
   { id: "dark", label: "Escuro", Icon: Moon },
+  { id: "black", label: "Outdo Black", Icon: Moon },
   { id: "light", label: "Claro", Icon: Sun },
   { id: "system", label: "Sistema", Icon: Monitor },
 ];
@@ -60,6 +61,7 @@ function Perfil() {
   const [appLanguage, setAppLanguage] = useStored("appLanguage", "pt-BR");
   const [notif, setNotif] = useStored("notif", false);
   const [showInstall, setShowInstall] = useState(false);
+  const blackMode = appearanceMode === "black";
 
   const changeMode = (mode: AppearanceMode) => {
     setAppearanceMode(mode);
@@ -67,6 +69,7 @@ function Perfil() {
   };
 
   const changeAccent = (color: string) => {
+    if (blackMode) return;
     const normalized = color.toUpperCase();
     setAccentColor(normalized);
     applyAppearance(appearanceMode, normalized);
@@ -99,7 +102,7 @@ function Perfil() {
         <p className="outdo-eyebrow">APARÊNCIA / 02</p>
         <h2 className="mt-1 font-display text-lg font-extrabold">Do seu jeito</h2>
 
-        <div className="mt-4 grid grid-cols-3 gap-2">
+        <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
           {MODES.map(({ id, label, Icon }) => {
             const active = appearanceMode === id;
             return (
@@ -117,34 +120,43 @@ function Perfil() {
           })}
         </div>
 
-        <div className="mt-5 border-t border-border pt-5">
+        {blackMode ? (
+          <div className="mt-3 rounded-xl border border-primary/20 bg-primary/[0.045] px-3 py-2.5">
+            <p className="text-xs font-semibold text-foreground">Preto, branco e dourado.</p>
+            <p className="mt-0.5 text-[10px] leading-relaxed text-muted-foreground">Outdo Black usa o dourado oficial da marca para manter contraste e identidade.</p>
+          </div>
+        ) : null}
+
+        <div className={`mt-5 border-t border-border pt-5 ${blackMode ? "opacity-45" : ""}`}>
           <div className="flex items-end justify-between gap-3">
             <div>
               <p className="font-mono text-[9px] tracking-[0.14em] text-muted-foreground uppercase">cor principal</p>
-              <p className="mt-1 text-xs text-muted-foreground">Use uma pronta ou escolha a sua.</p>
+              <p className="mt-1 text-xs text-muted-foreground">{blackMode ? "Fixada no dourado da marca neste tema." : "Use uma pronta ou escolha a sua."}</p>
             </div>
-            <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-border bg-secondary/60 px-3 py-2 text-[11px] font-semibold">
+            <label className={`flex items-center gap-2 rounded-xl border border-border bg-secondary/60 px-3 py-2 text-[11px] font-semibold ${blackMode ? "cursor-not-allowed" : "cursor-pointer"}`}>
               Personalizada
               <input
                 type="color"
-                value={accentColor}
+                value={blackMode ? DEFAULT_ACCENT : accentColor}
+                disabled={blackMode}
                 onChange={(event) => changeAccent(event.target.value)}
-                className="h-6 w-6 cursor-pointer appearance-none overflow-hidden rounded-lg border-0 bg-transparent p-0"
+                className="h-6 w-6 cursor-pointer appearance-none overflow-hidden rounded-lg border-0 bg-transparent p-0 disabled:cursor-not-allowed"
               />
             </label>
           </div>
 
           <div className="mt-3 grid grid-cols-6 gap-2">
             {ACCENT_PRESETS.map((preset) => {
-              const active = accentColor.toUpperCase() === preset.color;
+              const active = (blackMode ? DEFAULT_ACCENT : accentColor).toUpperCase() === preset.color;
               return (
                 <button
                   key={preset.color}
                   type="button"
+                  disabled={blackMode}
                   aria-label={`Usar ${preset.label}`}
                   title={preset.label}
                   onClick={() => changeAccent(preset.color)}
-                  className={`relative aspect-square rounded-xl border transition-transform duration-100 active:scale-90 ${
+                  className={`relative aspect-square rounded-xl border transition-transform duration-100 active:scale-90 disabled:cursor-not-allowed ${
                     active ? "border-foreground ring-2 ring-primary ring-offset-2 ring-offset-background" : "border-white/10"
                   }`}
                   style={{ backgroundColor: preset.color }}
