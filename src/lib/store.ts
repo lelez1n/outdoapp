@@ -3,7 +3,30 @@ import { supabase } from "./supabase";
 
 const userKvWriteQueues = new Map<string, Promise<void>>();
 
-function enqueueUserKvWrite(userId: string, key: string, value: unknown) {
+function localValueKey(userId: string, key: string) {
+  return `outdo:${userId}:${key}`;
+}
+
+function localPendingKey(userId: string, key: string) {
+  return `outdo:${userId}:${key}:pending`;
+}
+
+function newPendingVersion() {
+  return `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+function writeLocalPending<T>(userId: string, key: string, value: T) {
+  const version = newPendingVersion();
+  try {
+    localStorage.setItem(localValueKey(userId, key), JSON.stringify(value));
+    localStorage.setItem(localPendingKey(userId, key), version);
+  } catch {
+    /* cache is best effort; Supabase remains canonical */
+  }
+  return version;
+}
+
+function enqueueUserKvWrite(userId: string, key: string, value: unknown, pendingVersion?: string) {
   const queueKey = `${userId}:${key}`;
   const previous = userKvWriteQueues.get(queueKey) ?? Promise.resolve();
 
@@ -15,6 +38,17 @@ function enqueueUserKvWrite(userId: string, key: string, value: unknown) {
         { onConflict: "user_id,key" },
       );
       if (error) throw error;
+
+      if (pendingVersion) {
+        try {
+          const pendingKey = localPendingKey(userId, key);
+          if (localStorage.getItem(pendingKey) === pendingVersion) {
+            localStorage.removeItem(pendingKey);
+          }
+        } catch {
+          /* local cache cleanup is best effort */
+        }
+      }
     });
 
   userKvWriteQueues.set(queueKey, next);
@@ -65,11 +99,17 @@ export function useStored<T>(key: string, initial: T) {
         return;
       }
 
-      const localKey = `outdo:${userId}:${storageKey}`;
+      const localKey = localValueKey(userId, storageKey);
+      const pendingKey = localPendingKey(userId, storageKey);
+      let localValue: T | undefined;
+      let localPendingVersion: string | null = null;
+
       try {
         const localRaw = localStorage.getItem(localKey);
-        if (localRaw && !cancelled && !changedSinceLoadStartedRef.current) {
-          setValue(JSON.parse(localRaw) as T);
+        localPendingVersion = localStorage.getItem(pendingKey);
+        if (localRaw) {
+          localValue = JSON.parse(localRaw) as T;
+          if (!cancelled && !changedSinceLoadStartedRef.current) setValue(localValue);
         }
       } catch {
         /* ignore malformed local cache */
@@ -77,12 +117,17 @@ export function useStored<T>(key: string, initial: T) {
 
       const { data, error } = await supabase
         .from("user_kv")
-        .select("value")
+        .select("value,updated_at")
         .eq("user_id", userId)
         .eq("key", storageKey)
         .maybeSingle();
 
-      if (!error && data?.value !== undefined) {
+      // A pending local write means the browser changed the value but the previous
+      // network sync did not finish. Never overwrite it with an older remote copy.
+      if (localPendingVersion && localValue !== undefined) {
+        if (!cancelled && !changedSinceLoadStartedRef.current) setValue(localValue);
+        enqueueUserKvWrite(userId, storageKey, localValue, localPendingVersion);
+      } else if (!error && data?.value !== undefined) {
         const remoteValue = data.value as T;
         if (!cancelled && !changedSinceLoadStartedRef.current) setValue(remoteValue);
         try {
@@ -93,6 +138,8 @@ export function useStored<T>(key: string, initial: T) {
         }
       } else if (!error && key === "meals" && storageKey !== key) {
         // One-time migration from the old all-weeks diet key into the current week.
+        // The old remote row is intentionally kept as a safety copy. User data is
+        // never deleted by background cleanup or migration.
         const { data: oldMeals, error: oldMealsError } = await supabase
           .from("user_kv")
           .select("value")
@@ -103,35 +150,30 @@ export function useStored<T>(key: string, initial: T) {
         if (!oldMealsError && oldMeals?.value !== undefined) {
           const migrated = oldMeals.value as T;
           if (!cancelled && !changedSinceLoadStartedRef.current) setValue(migrated);
-          try { localStorage.setItem(localKey, JSON.stringify(migrated)); } catch { /* best effort */ }
-          enqueueUserKvWrite(userId, storageKey, migrated);
-          void supabase.from("user_kv").delete().eq("user_id", userId).eq("key", key);
+          const version = writeLocalPending(userId, storageKey, migrated);
+          enqueueUserKvWrite(userId, storageKey, migrated, version);
         } else if (legacyValue !== undefined) {
           if (!cancelled && !changedSinceLoadStartedRef.current) setValue(legacyValue);
-          try { localStorage.setItem(localKey, JSON.stringify(legacyValue)); } catch { /* best effort */ }
-          enqueueUserKvWrite(userId, storageKey, legacyValue);
+          const version = writeLocalPending(userId, storageKey, legacyValue);
+          enqueueUserKvWrite(userId, storageKey, legacyValue, version);
           try { localStorage.removeItem(legacyKey); } catch { /* ignore */ }
         } else if (!cancelled && !changedSinceLoadStartedRef.current) {
           setValue(initial);
         }
       } else if (!error && legacyValue !== undefined) {
         if (!cancelled && !changedSinceLoadStartedRef.current) setValue(legacyValue);
-        try {
-          if (!changedSinceLoadStartedRef.current) localStorage.setItem(localKey, JSON.stringify(legacyValue));
-        } catch {
-          /* cache is best effort */
-        }
-        if (!changedSinceLoadStartedRef.current) enqueueUserKvWrite(userId, storageKey, legacyValue);
+        const version = writeLocalPending(userId, storageKey, legacyValue);
+        enqueueUserKvWrite(userId, storageKey, legacyValue, version);
         try { localStorage.removeItem(legacyKey); } catch { /* ignore */ }
-      } else if (!cancelled && !changedSinceLoadStartedRef.current) {
+      } else if (!cancelled && !changedSinceLoadStartedRef.current && localValue === undefined) {
         setValue(initial);
       }
 
       const pending = pendingWriteRef.current;
       if (pending !== undefined) {
         pendingWriteRef.current = undefined;
-        try { localStorage.setItem(localKey, JSON.stringify(pending)); } catch { /* cache is best effort */ }
-        enqueueUserKvWrite(userId, storageKey, pending);
+        const version = writeLocalPending(userId, storageKey, pending);
+        enqueueUserKvWrite(userId, storageKey, pending, version);
       }
 
       if (!cancelled) setLoaded(true);
@@ -149,12 +191,8 @@ export function useStored<T>(key: string, initial: T) {
         const userId = userIdRef.current;
 
         if (userId) {
-          try {
-            localStorage.setItem(`outdo:${userId}:${storageKey}`, JSON.stringify(resolved));
-          } catch {
-            /* cache is best effort */
-          }
-          enqueueUserKvWrite(userId, storageKey, resolved);
+          const version = writeLocalPending(userId, storageKey, resolved);
+          enqueueUserKvWrite(userId, storageKey, resolved, version);
         } else {
           pendingWriteRef.current = resolved;
         }
