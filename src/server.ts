@@ -20,6 +20,12 @@ type MealAnalysis = {
   confidence: number;
   foods: { name: string; grams: number }[];
 };
+type AiProvider = {
+  name: "lovable" | "openai";
+  url: string;
+  model: string;
+  headers: Record<string, string>;
+};
 
 const serverEntry = ((serverEntryModule as unknown as { default?: ServerEntry }).default ?? serverEntryModule) as ServerEntry;
 const mealRate = new Map<string, MealRateEntry>();
@@ -74,6 +80,9 @@ function normalizeMealAnalysis(input: MealAnalysis): MealAnalysis {
 
   return {
     ...input,
+    usable: Boolean(input.usable),
+    quality_reason: String(input.quality_reason || "Estimativa visual da refeição.").slice(0, 220),
+    name: String(input.name || "Refeição por foto").slice(0, 90),
     calories: calorieGap > 0.18 ? macroCalories : reportedCalories,
     protein,
     carbs,
@@ -86,6 +95,154 @@ function normalizeMealAnalysis(input: MealAnalysis): MealAnalysis {
         }))
       : [],
   };
+}
+
+function aiProviders(runtimeEnv: RuntimeEnv): AiProvider[] {
+  const providers: AiProvider[] = [];
+  const lovableKey = runtimeEnv["LOVABLE_API_KEY"]?.trim();
+  const openAiKey = runtimeEnv["OPENAI_API_KEY"]?.trim();
+
+  if (lovableKey) {
+    providers.push({
+      name: "lovable",
+      url: "https://ai.gateway.lovable.dev/v1/responses",
+      model: runtimeEnv["LOVABLE_MEAL_MODEL"]?.trim() || "openai/gpt-5.5",
+      headers: {
+        Authorization: `Bearer ${lovableKey}`,
+        "Lovable-API-Key": lovableKey,
+        "X-Lovable-AIG-SDK": "outdo-meal-analyzer",
+        "Content-Type": "application/json",
+      },
+    });
+  }
+
+  if (openAiKey) {
+    providers.push({
+      name: "openai",
+      url: "https://api.openai.com/v1/responses",
+      model: runtimeEnv["OPENAI_MEAL_MODEL"]?.trim() || "gpt-5.6-terra",
+      headers: {
+        Authorization: `Bearer ${openAiKey}`,
+        "Content-Type": "application/json",
+      },
+    });
+  }
+
+  return providers;
+}
+
+function mealRequestBody(model: string, image: string) {
+  return {
+    model,
+    reasoning: { effort: "medium" },
+    max_output_tokens: 1800,
+    input: [
+      {
+        role: "user",
+        content: [
+          {
+            type: "input_text",
+            text:
+              "Você é o analisador nutricional visual do Outdo. Analise a foto inteira e entregue a melhor estimativa prática possível para um diário alimentar. Não invente precisão. Marque usable=false SOMENTE se realmente não houver comida identificável, a foto estiver severamente escura/borrada ou o prato estiver praticamente fora do quadro. Se os principais alimentos estiverem reconhecíveis, usable deve ser true. Identifique cada alimento e o preparo provável. Estime o peso COZIDO de cada item em gramas usando área ocupada no prato, espessura, volume aparente, utensílios e tamanho típico do prato como referência. Depois estime proteína, carboidratos e gordura de cada item e some os totais do prato. Considere óleo, molhos e fritura quando forem visualmente plausíveis, sem exagerar. Faça uma checagem final: calorias devem ser coerentes com aproximadamente proteína*4 + carboidratos*4 + gordura*9. Evite subestimar carnes, ovos, laticínios e outras fontes claras de proteína. Em caso de dúvida de porção, use o ponto médio e reduza confidence em vez de rejeitar a foto. Retorne números realistas, nunca todos zerados quando houver uma refeição visível. name e quality_reason devem ser curtos e naturais em português do Brasil.",
+          },
+          { type: "input_image", image_url: image, detail: "high" },
+        ],
+      },
+    ],
+    text: {
+      format: {
+        type: "json_schema",
+        name: "meal_macro_estimate",
+        strict: true,
+        schema: {
+          type: "object",
+          additionalProperties: false,
+          properties: {
+            usable: { type: "boolean" },
+            quality_reason: { type: "string" },
+            name: { type: "string" },
+            calories: { type: "number" },
+            protein: { type: "number" },
+            carbs: { type: "number" },
+            fat: { type: "number" },
+            confidence: { type: "number", minimum: 0, maximum: 1 },
+            foods: {
+              type: "array",
+              items: {
+                type: "object",
+                additionalProperties: false,
+                properties: {
+                  name: { type: "string" },
+                  grams: { type: "number" },
+                },
+                required: ["name", "grams"],
+              },
+            },
+          },
+          required: ["usable", "quality_reason", "name", "calories", "protein", "carbs", "fat", "confidence", "foods"],
+        },
+      },
+    },
+  };
+}
+
+function extractOutputText(payload: any) {
+  return (
+    payload?.output_text ??
+    payload?.output
+      ?.flatMap((item: any) => item?.content ?? [])
+      .find((item: any) => item?.type === "output_text")?.text
+  );
+}
+
+async function requestMealAnalysis(providers: AiProvider[], image: string) {
+  let lastStatus = 0;
+  let lastBody = "";
+
+  for (const provider of providers) {
+    try {
+      const response = await fetch(provider.url, {
+        method: "POST",
+        headers: provider.headers,
+        body: JSON.stringify(mealRequestBody(provider.model, image)),
+        signal: AbortSignal.timeout(40_000),
+      });
+
+      if (!response.ok) {
+        lastStatus = response.status;
+        lastBody = await response.text();
+        console.error(`Meal analysis ${provider.name} error`, response.status, lastBody);
+        continue;
+      }
+
+      const payload = (await response.json()) as any;
+      const outputText = extractOutputText(payload);
+      if (!outputText) {
+        lastStatus = 502;
+        lastBody = "provider returned no output_text";
+        console.error(`Meal analysis ${provider.name} returned no output text`, payload);
+        continue;
+      }
+
+      const parsed = JSON.parse(outputText) as MealAnalysis;
+      const normalized = normalizeMealAnalysis(parsed);
+
+      if (normalized.usable && normalized.protein === 0 && normalized.carbs === 0 && normalized.fat === 0) {
+        lastStatus = 502;
+        lastBody = "visible meal returned zero macros";
+        console.error(`Meal analysis ${provider.name} returned zero macros for usable meal`, normalized);
+        continue;
+      }
+
+      return { analysis: normalized, provider: provider.name } as const;
+    } catch (error) {
+      lastStatus = 500;
+      lastBody = error instanceof Error ? error.message : String(error);
+      console.error(`Meal analysis ${provider.name} failed`, error);
+    }
+  }
+
+  return { error: true, status: lastStatus, detail: lastBody } as const;
 }
 
 async function maybeHandleMealAnalysis(request: Request, env: unknown): Promise<Response | null> {
@@ -112,89 +269,26 @@ async function maybeHandleMealAnalysis(request: Request, env: unknown): Promise<
   const processEnv = (globalThis as typeof globalThis & { process?: { env?: RuntimeEnv } }).process?.env ?? {};
   const providedEnv = env && typeof env === "object" ? env as RuntimeEnv : {};
   const runtimeEnv: RuntimeEnv = { ...processEnv, ...providedEnv };
-  const apiKey = runtimeEnv["OPENAI_API_KEY"];
-  if (!apiKey) return json({ error: "A análise por foto ainda não está conectada no servidor." }, 503);
+  const providers = aiProviders(runtimeEnv);
 
-  const model = runtimeEnv["OPENAI_MEAL_MODEL"] || "gpt-5.6-terra";
-
-  try {
-    const response = await fetch("https://api.openai.com/v1/responses", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model,
-        reasoning: { effort: "medium" },
-        max_output_tokens: 1600,
-        input: [
-          {
-            role: "user",
-            content: [
-              {
-                type: "input_text",
-                text:
-                  "Analise esta foto como um estimador visual de refeição para diário alimentar. O objetivo é entregar a melhor aproximação prática possível, não procurar motivo para rejeitar a imagem. Marque usable=false SOMENTE se a comida realmente não puder ser identificada: foto quase toda escura, severamente borrada, refeição fora do quadro ou alimentos invisíveis. Se os principais alimentos estiverem reconhecíveis, marque usable=true mesmo sem saber o peso exato. Faça a análise em etapas internamente: identifique cada alimento e o método de preparo provável; estime a porção cozida em gramas usando área ocupada no prato, espessura, volume aparente, utensílios e tamanho típico de prato como referências visuais; aplique valores nutricionais plausíveis para aquela preparação; some proteína, carboidratos e gordura; depois confira se as calorias são coerentes com aproximadamente 4 kcal/g de proteína, 4 kcal/g de carboidrato e 9 kcal/g de gordura. Evite erros grosseiros, especialmente em fontes claras de proteína como carnes, ovos e laticínios. Considere óleo, molhos e fritura quando visualmente plausíveis, sem inventar quantidades excessivas. Quando houver dúvida entre duas porções, use o ponto médio e reduza confidence. Não rejeite a foto só porque há incerteza de 20 a 30 gramas. quality_reason deve explicar brevemente a confiança da estimativa, e name deve ser curto e natural em português.",
-              },
-              { type: "input_image", image_url: body.image, detail: "high" },
-            ],
-          },
-        ],
-        text: {
-          format: {
-            type: "json_schema",
-            name: "meal_macro_estimate",
-            strict: true,
-            schema: {
-              type: "object",
-              additionalProperties: false,
-              properties: {
-                usable: { type: "boolean" },
-                quality_reason: { type: "string" },
-                name: { type: "string" },
-                calories: { type: "number" },
-                protein: { type: "number" },
-                carbs: { type: "number" },
-                fat: { type: "number" },
-                confidence: { type: "number", minimum: 0, maximum: 1 },
-                foods: {
-                  type: "array",
-                  items: {
-                    type: "object",
-                    additionalProperties: false,
-                    properties: {
-                      name: { type: "string" },
-                      grams: { type: "number" },
-                    },
-                    required: ["name", "grams"],
-                  },
-                },
-              },
-              required: ["usable", "quality_reason", "name", "calories", "protein", "carbs", "fat", "confidence", "foods"],
-            },
-          },
-        },
-      }),
-    });
-
-    if (!response.ok) {
-      console.error("Meal analysis API error", response.status, await response.text());
-      return json({ error: "Não foi possível analisar a foto agora." }, 502);
-    }
-
-    const payload = (await response.json()) as any;
-    const outputText =
-      payload.output_text ??
-      payload.output?.flatMap((item: any) => item.content ?? []).find((item: any) => item.type === "output_text")?.text;
-
-    if (!outputText) return json({ error: "A análise voltou sem resultado." }, 502);
-    const analysis = normalizeMealAnalysis(JSON.parse(outputText) as MealAnalysis);
-    return json(analysis);
-  } catch (error) {
-    console.error("Meal analysis failed", error);
-    return json({ error: "Não foi possível analisar essa foto." }, 500);
+  if (!providers.length) {
+    return json(
+      { error: "A análise por foto ainda não está conectada ao servidor." },
+      503,
+    );
   }
+
+  const result = await requestMealAnalysis(providers, body.image);
+  if ("analysis" in result) return json(result.analysis);
+
+  if (result.status === 402) {
+    return json({ error: "A análise por foto está temporariamente sem créditos de IA. Tente novamente mais tarde." }, 503);
+  }
+  if (result.status === 429) {
+    return json({ error: "A IA está recebendo muitas análises agora. Tente novamente em alguns segundos." }, 429);
+  }
+
+  return json({ error: "Não foi possível analisar a foto agora. Tente novamente em instantes." }, 502);
 }
 
 async function normalizeCatastrophicSsrResponse(response: Response): Promise<Response> {
