@@ -4,11 +4,11 @@ import { Check, ChevronLeft, ChevronRight, Plus, Trash2 } from "lucide-react";
 import { Screen, ScreenHeader, Segmented } from "@/components/Screen";
 import { OutdoGlyph, habitGlyphFromName } from "@/components/OutdoBrand";
 import { WeeklyLineChart } from "@/components/WeeklyLineChart";
+import { quoteOfDay } from "@/lib/daily-quotes";
 import {
   SHORT_MONTHS,
   WEEKDAYS,
   addDays,
-  quoteOfDay,
   startOfWeek,
   todayKey,
   uid,
