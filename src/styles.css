@@ -176,7 +176,7 @@
   visibility: visible;
   pointer-events: auto;
   background: #000000;
-  transition: opacity 75ms linear, visibility 75ms linear;
+  transition: opacity 90ms ease-out, visibility 90ms linear;
 }
 
 #outdo-access-shield::after {
@@ -184,18 +184,17 @@
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 68px;
-  height: 68px;
-  margin: -34px 0 0 -34px;
+  width: 58px;
+  height: 58px;
+  margin: -29px 0 0 -29px;
   background: url("/outdo-app-icon-v2.svg") center / contain no-repeat;
-  opacity: 0.72;
-  transform: scale(0.985);
-  animation: outdo-gate-pulse 900ms ease-in-out infinite alternate;
+  opacity: 0.82;
+  animation: outdo-gate-breathe 1100ms ease-in-out infinite alternate;
 }
 
-@keyframes outdo-gate-pulse {
-  from { opacity: 0.52; transform: scale(0.975); }
-  to { opacity: 0.88; transform: scale(1); }
+@keyframes outdo-gate-breathe {
+  from { opacity: 0.68; }
+  to { opacity: 0.9; }
 }
 
 @utility screen-title {
@@ -220,7 +219,7 @@
   overflow: hidden;
   background: linear-gradient(115deg, color-mix(in oklab, var(--color-primary) 9%, var(--color-card)), var(--color-card) 52%);
   border: 1px solid color-mix(in oklab, var(--color-primary) 36%, var(--color-border));
-  border-radius: 5px 22px 22px 22px;
+  border-radius: 5px 22px 22px 18px;
   box-shadow: 0 8px 22px rgba(0, 0, 0, 0.14);
 }
 
