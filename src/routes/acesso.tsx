@@ -3,10 +3,10 @@ import { useEffect, useMemo, useState } from "react";
 import { ArrowRight, CheckCircle2, Eye, EyeOff, LoaderCircle, LockKeyhole, Mail, MessageCircle } from "lucide-react";
 import outdoLogoAsset from "@/assets/outdo-logo.png.asset.json";
 import { getAccessState } from "@/lib/access-guard";
+import { OUTDO_SUPPORT_URL } from "@/lib/external-links";
 import { supabase } from "@/lib/supabase";
 
 const outdoLogo = outdoLogoAsset.url;
-const SUPPORT_URL = "https://wa.me/5551994098614?text=Ol%C3%A1%2C%20preciso%20de%20ajuda%20com%20meu%20acesso%20ao%20Outdo.";
 
 export const Route = createFileRoute("/acesso")({
   staticData: { sitemap: false },
@@ -256,7 +256,7 @@ function AccessPage() {
           {errorMessage ? <p aria-live="polite" className="mt-4 rounded-2xl border border-destructive/25 bg-destructive/[0.06] p-3 text-xs leading-relaxed text-destructive">{errorMessage}</p> : null}
           <div className="mt-6 border-t border-border pt-4 text-center">
             <p className="text-[11px] text-muted-foreground">Comprou e não conseguiu entrar?</p>
-            <a href={SUPPORT_URL} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center justify-center gap-2 rounded-xl border border-border bg-secondary/70 px-4 py-2.5 text-xs font-bold hover:border-primary/35 hover:text-primary"><MessageCircle className="h-4 w-4" />Fale com o suporte</a>
+            <a href={OUTDO_SUPPORT_URL} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center justify-center gap-2 rounded-xl border border-border bg-secondary/70 px-4 py-2.5 text-xs font-bold hover:border-primary/35 hover:text-primary"><MessageCircle className="h-4 w-4" />Fale com o suporte</a>
           </div>
         </section>
       </div>
