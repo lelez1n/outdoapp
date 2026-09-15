@@ -1,8 +1,8 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { Check, ChevronLeft, ChevronRight, Plus, Trash2 } from "lucide-react";
 import { Screen, ScreenHeader, Segmented } from "@/components/Screen";
-import { OutdoGlyph, habitGlyphFromName, type OutdoGlyphName } from "@/components/OutdoBrand";
+import { OutdoGlyph, habitGlyphFromName } from "@/components/OutdoBrand";
 import { WeeklyLineChart } from "@/components/WeeklyLineChart";
 import {
   SHORT_MONTHS,
@@ -34,13 +34,6 @@ const DEFAULT_HABITS: Habit[] = [
   { id: "h3", name: "Beber água" },
   { id: "h4", name: "Ler" },
   { id: "h5", name: "Arrumar o quarto" },
-];
-
-const shortcuts: { to: string; label: string; glyph: OutdoGlyphName; code: string }[] = [
-  { to: "/foco", label: "Foco", glyph: "focus", code: "FC" },
-  { to: "/sono", label: "Sono", glyph: "sleep", code: "SN" },
-  { to: "/metas", label: "Metas", glyph: "goal", code: "MT" },
-  { to: "/financas", label: "Finanças", glyph: "finance", code: "FN" },
 ];
 
 function habitSignal(pct: number) {
@@ -94,28 +87,40 @@ function Habitos() {
 
   return (
     <Screen>
-      <ScreenHeader eyebrow="TODAY / EXECUTION" title="Hoje" />
+      <ScreenHeader eyebrow="HOME / EXECUTION" title="Home" />
 
-      <section className="gold-card mt-5 p-4 sm:p-5">
-        <div className="grid gap-5 sm:grid-cols-[160px_1fr] sm:items-center">
-          <div className="mx-auto">
-            <div className="relative grid h-36 w-36 place-items-center rounded-full p-[7px]" style={{ background: `conic-gradient(var(--color-primary) ${completion}%, var(--color-secondary) ${completion}% 100%)` }}>
-              <div className="grid h-full w-full place-items-center rounded-full border border-border bg-background text-center">
-                <div>
-                  <p className="font-display text-5xl font-extrabold leading-none">{streak}</p>
-                  <p className="mt-1 text-[10px] font-semibold text-muted-foreground">dias</p>
-                </div>
+      <section className="gold-card mt-5 px-4 py-5 sm:px-5">
+        <div className="flex flex-col items-center text-center">
+          <p className="outdo-eyebrow">SEQUÊNCIA / HOJE</p>
+          <div
+            className="relative mt-4 grid h-44 w-44 place-items-center rounded-full p-[8px] sm:h-48 sm:w-48"
+            style={{
+              background: `conic-gradient(var(--color-primary) ${completion}%, color-mix(in oklab, var(--color-secondary) 88%, transparent) ${completion}% 100%)`,
+            }}
+            aria-label={`${completion}% dos hábitos concluídos hoje. Sequência de ${streak} dias.`}
+          >
+            <div className="grid h-full w-full place-items-center rounded-full border border-border bg-background text-center shadow-[inset_0_0_28px_rgba(0,0,0,0.08)]">
+              <div>
+                <p className="font-display text-6xl font-extrabold leading-none tabular-nums">{streak}</p>
+                <p className="mt-1 text-[10px] font-semibold tracking-[0.08em] text-muted-foreground uppercase">
+                  {streak === 1 ? "dia em sequência" : "dias em sequência"}
+                </p>
+                <span className="mt-3 inline-flex rounded-full border border-primary/20 bg-primary/[0.06] px-3 py-1 text-[10px] font-bold text-primary">
+                  {doneToday.length}/{habits.length} hábitos hoje
+                </span>
               </div>
             </div>
           </div>
-          <div>
-            <p className="text-xs font-semibold text-muted-foreground">Hábitos hoje</p>
-            <h2 className="mt-1 font-display text-2xl font-extrabold">{doneToday.length}/{habits.length}</h2>
-            <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-secondary">
-              <div className="h-full rounded-full bg-primary transition-[width] duration-150" style={{ width: `${completion}%` }} />
-            </div>
-            <div className="mt-2 flex items-center justify-between text-[10px] text-muted-foreground"><span>Progresso</span><span>{completion}%</span></div>
+
+          <div className="mt-4 flex items-center gap-2 text-[10px] text-muted-foreground">
+            <span>{completion}% do dia</span>
+            <span className="h-1 w-1 rounded-full bg-primary/60" />
+            <span>{completion === 100 ? "dia fechado" : `${Math.max(0, habits.length - doneToday.length)} restantes`}</span>
           </div>
+
+          <p className="mt-4 max-w-sm border-t border-border/70 px-3 pt-4 text-xs leading-relaxed text-muted-foreground">
+            “{quoteOfDay()}”
+          </p>
         </div>
       </section>
 
@@ -162,7 +167,6 @@ function Habitos() {
             <input value={novo} onChange={(event) => setNovo(event.target.value)} placeholder="Novo hábito" className="min-w-0 flex-1 rounded-xl border border-border bg-input px-4 py-3 text-sm outline-none transition-colors focus:border-primary/60" />
             <button type="submit" className="outdo-primary-button grid h-12 w-12 shrink-0 place-items-center rounded-xl" aria-label="Adicionar hábito"><Plus className="h-5 w-5" /></button>
           </form>
-          <p className="pt-2 text-center text-xs text-muted-foreground">“{quoteOfDay()}”</p>
         </section>
       ) : (
         <section className="mt-5">
@@ -181,18 +185,6 @@ function Habitos() {
         </div>
         <div className="mt-4">
           <WeeklyLineChart points={performancePoints} labels={WEEKDAYS} ariaLabel="Desempenho semanal dos hábitos" />
-        </div>
-      </section>
-
-      <section className="mt-5">
-        <h2 className="mb-3 font-display text-lg font-extrabold">Atalhos</h2>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          {shortcuts.map(({ to, label, glyph, code }) => (
-            <Link key={to} to={to as any} preload="intent" className="card-surface group p-3.5 transition-[transform,border-color] duration-100 active:scale-[0.985]">
-              <div className="flex items-start justify-between gap-2"><div className="outdo-glyph-box h-9 w-9 text-primary"><OutdoGlyph name={glyph} className="h-4 w-4" /></div><span className="font-mono text-[8px] text-muted-foreground/60">{code}</span></div>
-              <p className="mt-3 text-sm font-bold">{label}</p>
-            </Link>
-          ))}
         </div>
       </section>
     </Screen>
