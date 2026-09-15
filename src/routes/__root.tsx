@@ -24,6 +24,9 @@ import { getAccessState, useAccessState } from "../lib/access-guard";
 import { supabase } from "../lib/supabase";
 import { useStored } from "../lib/store";
 
+const FINANCE_CHECKOUT_ID = "CA05E47C4";
+const FINANCE_CHECKOUT_PENDING_KEY = "outdo-finance-checkout-pending";
+
 function setBootShield(visible: boolean) {
   if (typeof document === "undefined") return;
   const shield = document.getElementById("outdo-access-shield");
@@ -162,52 +165,106 @@ function RootComponent() {
     let cancelled = false;
     let validating = false;
     let lastValidation = 0;
+    const financeRetryTimers = new Set<number>();
+
+    const financeCheckoutPending = () => {
+      try { return sessionStorage.getItem(FINANCE_CHECKOUT_PENDING_KEY) === "1"; }
+      catch { return false; }
+    };
+
+    const clearFinanceCheckoutPending = () => {
+      try { sessionStorage.removeItem(FINANCE_CHECKOUT_PENDING_KEY); }
+      catch { /* session storage is best effort */ }
+    };
 
     const validate = async (force = false, markFresh = false) => {
       const now = Date.now();
       if (cancelled || validating || (!force && now - lastValidation < 15_000)) return;
       validating = true;
       try {
-        await getAccessState();
+        const nextAccess = await getAccessState();
         lastValidation = Date.now();
+        if (nextAccess.finance_ai) clearFinanceCheckoutPending();
         if (!cancelled && markFresh) setFreshAccessChecked(true);
       } finally {
         validating = false;
       }
     };
 
+    const clearFinanceRetries = () => {
+      financeRetryTimers.forEach((timer) => window.clearTimeout(timer));
+      financeRetryTimers.clear();
+    };
+
+    const scheduleFinanceRefresh = () => {
+      if (!financeCheckoutPending()) return;
+      clearFinanceRetries();
+      [450, 1300, 2800, 5200, 9000].forEach((delay) => {
+        const timer = window.setTimeout(() => {
+          financeRetryTimers.delete(timer);
+          void validate(true, true);
+        }, delay);
+        financeRetryTimers.add(timer);
+      });
+    };
+
+    const onExternalCheckoutClick = (event: MouseEvent) => {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      const anchor = target.closest("a[href]") as HTMLAnchorElement | null;
+      if (!anchor || !anchor.href.includes(FINANCE_CHECKOUT_ID)) return;
+      try { sessionStorage.setItem(FINANCE_CHECKOUT_PENDING_KEY, "1"); }
+      catch { /* session storage is best effort */ }
+    };
+
     setBootShield(true);
     setFreshAccessChecked(false);
     void validate(true, true);
 
-    const { data: listener } = supabase.auth.onAuthStateChange(() => {
+    const { data: listener } = supabase.auth.onAuthStateChange((event) => {
+      // getAccessState() above already validates the restored session on cold start.
+      // Ignoring INITIAL_SESSION avoids a duplicate network round-trip while the app opens.
+      if (event === "INITIAL_SESSION") return;
       setBootShield(true);
       setFreshAccessChecked(false);
       window.setTimeout(() => { void validate(true, true); }, 0);
     });
 
-    const revalidateIfNeeded = () => { void validate(true, true); };
+    const revalidateIfNeeded = () => {
+      void validate(false, true);
+      scheduleFinanceRefresh();
+    };
     const onVisibility = () => {
-      if (document.visibilityState === "visible") void validate(true, true);
+      if (document.visibilityState !== "visible") return;
+      void validate(false, true);
+      scheduleFinanceRefresh();
     };
     const onPageHide = () => {
       setBootShield(true);
       setFreshAccessChecked(false);
     };
-    const onPageShow = () => {
+    const onPageShow = (event: PageTransitionEvent) => {
+      // Normal first-page paint is already being validated above. Only BFCache restores
+      // need the synchronous shield + forced fresh check.
+      if (!event.persisted) return;
       setBootShield(true);
       setFreshAccessChecked(false);
       void validate(true, true);
+      scheduleFinanceRefresh();
     };
 
+    document.addEventListener("click", onExternalCheckoutClick, true);
     window.addEventListener("focus", revalidateIfNeeded);
     window.addEventListener("pagehide", onPageHide);
     window.addEventListener("pageshow", onPageShow);
     document.addEventListener("visibilitychange", onVisibility);
+    scheduleFinanceRefresh();
 
     return () => {
       cancelled = true;
+      clearFinanceRetries();
       listener.subscription.unsubscribe();
+      document.removeEventListener("click", onExternalCheckoutClick, true);
       window.removeEventListener("focus", revalidateIfNeeded);
       window.removeEventListener("pagehide", onPageHide);
       window.removeEventListener("pageshow", onPageShow);
