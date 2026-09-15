@@ -12,11 +12,17 @@ import { useEffect, useState, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
-import { applyAppearance, getStoredAppearance } from "../lib/appearance";
+import {
+  DEFAULT_ACCENT,
+  applyAppearance,
+  getStoredAppearance,
+  type AppearanceMode,
+} from "../lib/appearance";
 import { BottomNav } from "../components/BottomNav";
 import { enforceOfficialDomain } from "../lib/domain-guard";
 import { getAccessState, useAccessState } from "../lib/access-guard";
 import { supabase } from "../lib/supabase";
+import { useStored } from "../lib/store";
 
 function NotFoundComponent() {
   return (
@@ -38,22 +44,31 @@ function NotFoundComponent() {
 function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
   console.error(error);
   const router = useRouter();
+
   useEffect(() => {
     reportLovableError(error, { boundary: "tanstack_root_error_component" });
   }, [error]);
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
-      <div className="max-w-md text-center">
+      <div className="card-surface w-full max-w-md p-5 text-center">
         <h1 className="text-xl font-semibold tracking-tight text-foreground">Essa tela não carregou</h1>
-        <p className="mt-2 text-sm text-muted-foreground">Algo deu errado. Tente novamente ou volte para o início.</p>
-        <div className="mt-6 flex flex-wrap justify-center gap-2">
-          <button onClick={() => { router.invalidate(); reset(); }} className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">
+        <p className="mt-2 text-sm text-muted-foreground">Pode acontecer em uma falha de conexão ou ao retomar o app. Seus dados salvos continuam na sua conta.</p>
+        <div className="mt-6 grid gap-2 sm:grid-cols-2">
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="outdo-primary-button inline-flex items-center justify-center px-4 py-3 text-sm"
+          >
+            Recarregar app
+          </button>
+          <button
+            type="button"
+            onClick={() => { router.invalidate(); reset(); }}
+            className="inline-flex items-center justify-center rounded-xl border border-input bg-background px-4 py-3 text-sm font-medium text-foreground"
+          >
             Tentar novamente
           </button>
-          <a href="/" className="inline-flex items-center justify-center rounded-md border border-input bg-background px-4 py-2 text-sm font-medium text-foreground">
-            Voltar ao início
-          </a>
         </div>
       </div>
     </div>
@@ -99,6 +114,9 @@ function RootComponent() {
   const pathname = useLocation({ select: (location) => location.pathname });
   const access = useAccessState();
   const [freshAccessChecked, setFreshAccessChecked] = useState(false);
+  const [accessTakingLong, setAccessTakingLong] = useState(false);
+  const [appearanceMode, , appearanceModeLoaded] = useStored<AppearanceMode>("appearanceMode", "dark");
+  const [accentColor, , accentColorLoaded] = useStored("accentColor", DEFAULT_ACCENT);
 
   useEffect(() => { enforceOfficialDomain(); }, []);
 
@@ -122,6 +140,11 @@ function RootComponent() {
   }, []);
 
   useEffect(() => {
+    if (!appearanceModeLoaded || !accentColorLoaded) return;
+    applyAppearance(appearanceMode, accentColor);
+  }, [accentColor, accentColorLoaded, appearanceMode, appearanceModeLoaded]);
+
+  useEffect(() => {
     let cancelled = false;
     let validating = false;
     let lastValidation = 0;
@@ -143,8 +166,6 @@ function RootComponent() {
     void validate(true, true);
 
     const { data: listener } = supabase.auth.onAuthStateChange((event) => {
-      // Token refreshes and session recovery should not blank an already-open app.
-      // Only a real sign-out closes protected UI immediately.
       if (event === "SIGNED_OUT") setFreshAccessChecked(false);
       window.setTimeout(() => { void validate(true, true); }, 0);
     });
@@ -154,8 +175,6 @@ function RootComponent() {
       if (document.visibilityState === "visible") void validate(true, true);
     };
     const onPageHide = (event: PageTransitionEvent) => {
-      // Normal app backgrounding must keep the current screen mounted. Only a
-      // back-forward-cache snapshot is closed until it is freshly revalidated.
       if (event.persisted) setFreshAccessChecked(false);
     };
     const onPageShow = (event: PageTransitionEvent) => {
@@ -191,6 +210,17 @@ function RootComponent() {
   }, [access.app, access.ready, freshAccessChecked, pathname, router]);
 
   useEffect(() => {
+    const ready = pathname === "/acesso" || (freshAccessChecked && access.ready && access.app);
+    if (ready) {
+      setAccessTakingLong(false);
+      return;
+    }
+
+    const timer = window.setTimeout(() => setAccessTakingLong(true), 5000);
+    return () => window.clearTimeout(timer);
+  }, [access.app, access.ready, freshAccessChecked, pathname]);
+
+  useEffect(() => {
     if (!freshAccessChecked || !access.app) return;
 
     const primaryTimer = window.setTimeout(() => {
@@ -216,7 +246,21 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      {canRender ? <Outlet /> : <div className="min-h-[100dvh] bg-background" />}
+      {canRender ? (
+        <Outlet />
+      ) : (
+        <div className="flex min-h-[100dvh] items-center justify-center bg-background px-4">
+          {accessTakingLong ? (
+            <div className="card-surface w-full max-w-sm p-5 text-center">
+              <p className="font-display text-lg font-extrabold">O Outdo demorou para carregar</p>
+              <p className="mt-2 text-xs leading-relaxed text-muted-foreground">Sua conexão ou a retomada do app pode ter travado. Recarregar não apaga seus dados.</p>
+              <button type="button" onClick={() => window.location.reload()} className="outdo-primary-button mt-4 w-full py-3 text-sm">
+                Recarregar app
+              </button>
+            </div>
+          ) : null}
+        </div>
+      )}
       {!publicScreen && freshAccessChecked && access.ready && access.app ? <BottomNav /> : null}
     </QueryClientProvider>
   );
