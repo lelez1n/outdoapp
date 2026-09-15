@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight, Plus, Trash2 } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Plus, Trash2 } from "lucide-react";
 import { Screen, ScreenHeader, Segmented } from "@/components/Screen";
 import { OutdoGlyph, habitGlyphFromName, type OutdoGlyphName } from "@/components/OutdoBrand";
 import { WeeklyLineChart } from "@/components/WeeklyLineChart";
@@ -134,8 +134,17 @@ function Habitos() {
             const done = doneToday.includes(habit.id);
             return (
               <div key={habit.id} className={`card-surface flex items-center gap-3 px-3.5 py-3 transition-colors duration-100 ${done ? "border-primary/28 bg-primary/[0.04]" : ""}`}>
-                <button type="button" onClick={() => toggle(habit.id)} aria-label={`Marcar ${habit.name}`} className={`grid h-7 w-7 shrink-0 place-items-center rounded-lg border transition-all duration-100 ${done ? "border-primary bg-primary text-primary-foreground" : "border-border bg-secondary"}`}>
-                  {done ? "✓" : <span className="text-[9px] text-muted-foreground">{index + 1}</span>}
+                <button
+                  type="button"
+                  onClick={() => toggle(habit.id)}
+                  aria-label={`${done ? "Desmarcar" : "Marcar"} ${habit.name}`}
+                  className={`grid h-8 w-8 shrink-0 place-items-center rounded-[10px] border transition-all duration-100 active:scale-90 ${
+                    done
+                      ? "border-primary/70 bg-primary text-primary-foreground ring-2 ring-primary/15"
+                      : "border-border/80 bg-secondary/75 text-muted-foreground hover:border-primary/35 hover:bg-primary/5"
+                  }`}
+                >
+                  {done ? <Check className="h-4 w-4" strokeWidth={3.2} /> : <span className="text-[9px] font-bold">{index + 1}</span>}
                 </button>
                 <div className="outdo-glyph-box h-8 w-8 shrink-0 text-primary"><OutdoGlyph name={habitGlyphFromName(habit.name)} className="h-3.5 w-3.5" /></div>
                 <span className={`min-w-0 flex-1 truncate text-sm ${done ? "text-muted-foreground line-through" : "font-semibold"}`}>{habit.name}</span>
