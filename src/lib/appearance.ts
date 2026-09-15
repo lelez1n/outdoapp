@@ -1,4 +1,4 @@
-export type AppearanceMode = "dark" | "black" | "light" | "system";
+export type AppearanceMode = "dark" | "light" | "system";
 
 export const DEFAULT_ACCENT = "#D4AF37";
 
@@ -9,6 +9,9 @@ export const ACCENT_PRESETS = [
   { label: "Violeta", color: "#9A7BFF" },
   { label: "Rosa", color: "#F26B91" },
   { label: "Laranja", color: "#F59A45" },
+  { label: "Ciano", color: "#46C7E8" },
+  { label: "Rubi", color: "#E25568" },
+  { label: "Lima", color: "#9CCC65" },
 ] as const;
 
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -60,7 +63,6 @@ function safeAccent(hex: string, mode: "dark" | "light") {
 }
 
 export function resolveAppearanceMode(mode: AppearanceMode): "dark" | "light" {
-  if (mode === "black") return "dark";
   if (mode !== "system") return mode;
   if (typeof window === "undefined") return "dark";
   return window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
@@ -69,16 +71,13 @@ export function resolveAppearanceMode(mode: AppearanceMode): "dark" | "light" {
 export function applyAppearance(mode: AppearanceMode, accent: string) {
   if (typeof document === "undefined") return;
 
-  const blackMode = mode === "black";
   const resolved = resolveAppearanceMode(mode);
-  const effectiveAccent = blackMode ? DEFAULT_ACCENT : accent;
-  const { color, foreground } = safeAccent(effectiveAccent, resolved);
+  const { color, foreground } = safeAccent(accent, resolved);
   const root = document.documentElement;
 
-  root.classList.toggle("theme-light", resolved === "light" && !blackMode);
-  root.classList.toggle("theme-black", blackMode);
-  root.classList.remove("theme-gold", "theme-ice", "theme-violet");
-  root.dataset["appearance"] = blackMode ? "black" : resolved;
+  root.classList.toggle("theme-light", resolved === "light");
+  root.classList.remove("theme-black", "theme-gold", "theme-ice", "theme-violet");
+  root.dataset["appearance"] = resolved;
   root.style.colorScheme = resolved;
   root.style.setProperty("--primary", color);
   root.style.setProperty("--primary-foreground", foreground);
@@ -88,7 +87,7 @@ export function applyAppearance(mode: AppearanceMode, accent: string) {
 
   document
     .querySelector('meta[name="theme-color"]')
-    ?.setAttribute("content", blackMode ? "#000000" : resolved === "light" ? "#F7F6F2" : "#070706");
+    ?.setAttribute("content", resolved === "light" ? "#F7F6F2" : "#070706");
 
   if (typeof window !== "undefined") {
     try {
@@ -110,8 +109,12 @@ export function getStoredAppearance() {
 
   try {
     const storedMode = JSON.parse(localStorage.getItem("outdo:appearanceMode") ?? "null");
-    if (storedMode === "dark" || storedMode === "black" || storedMode === "light" || storedMode === "system") {
+    if (storedMode === "light" || storedMode === "system") {
       mode = storedMode;
+    } else if (storedMode === "dark" || storedMode === "black") {
+      // O antigo Outdo Black volta para o tema padrão escuro.
+      mode = "dark";
+      if (storedMode === "black") localStorage.setItem("outdo:appearanceMode", JSON.stringify("dark"));
     } else {
       const legacyTheme = JSON.parse(localStorage.getItem("outdo:theme") ?? "null");
       if (legacyTheme === "theme-light") mode = "light";
@@ -119,15 +122,6 @@ export function getStoredAppearance() {
 
     const storedAccent = JSON.parse(localStorage.getItem("outdo:accentColor") ?? "null");
     accent = sanitizeAccent(storedAccent);
-
-    // Quem já escolheu preto no seletor personalizado migra automaticamente para
-    // o tema Outdo Black, em vez de receber um cinza clareado pelo contraste seguro.
-    if (mode === "dark" && accent === "#000000") {
-      mode = "black";
-      accent = DEFAULT_ACCENT;
-      localStorage.setItem("outdo:appearanceMode", JSON.stringify("black"));
-      localStorage.setItem("outdo:accentColor", JSON.stringify(DEFAULT_ACCENT));
-    }
   } catch {
     // Mantém os padrões se houver dados antigos inválidos no navegador.
   }
