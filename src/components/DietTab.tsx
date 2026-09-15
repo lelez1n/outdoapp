@@ -1,0 +1,525 @@
+import { useMemo, useState } from "react";
+import { Camera, Check, LoaderCircle, Plus, Search, Trash2, Utensils, X } from "lucide-react";
+import { WEEKDAYS, uid, useStored } from "@/lib/store";
+import {
+  loadTacoFood,
+  loadTacoVariants,
+  preparationLabel,
+  regionalAliasHint,
+  scaleNutrition,
+  searchTacoFoods,
+  type ScaledNutrition,
+  type TacoFood,
+  type TacoFoodSummary,
+} from "@/lib/nutrition";
+
+type Meal = { id: string; day: number; name: string; protein: number; carbs: number; fat: number };
+type PlateItem = {
+  id: string;
+  foodId: number;
+  name: string;
+  preparation: string;
+  grams: number;
+  nutrition: ScaledNutrition;
+};
+
+type BodyProfile = { sex: string; age: number; height: number; weight: number; level: string };
+
+function round1(value: number) {
+  return Math.round(value * 10) / 10;
+}
+
+export function DietTab() {
+  const [meals, setMeals] = useStored<Meal[]>("meals", []);
+  const [day, setDay] = useState(() => (new Date().getDay() + 6) % 7);
+  const [builderOpen, setBuilderOpen] = useState(false);
+  const [body, setBody] = useStored<BodyProfile>("body", { sex: "m", age: 25, height: 170, weight: 70, level: "1.55" });
+  const [query, setQuery] = useState("");
+  const [results, setResults] = useState<TacoFoodSummary[]>([]);
+  const [searching, setSearching] = useState(false);
+  const [searchError, setSearchError] = useState("");
+  const [selected, setSelected] = useState<TacoFood | null>(null);
+  const [variants, setVariants] = useState<TacoFoodSummary[]>([]);
+  const [loadingFood, setLoadingFood] = useState(false);
+  const [grams, setGrams] = useState("100");
+  const [plate, setPlate] = useState<PlateItem[]>([]);
+  const [calculated, setCalculated] = useState(false);
+  const [registered, setRegistered] = useState(false);
+
+  const dayMeals = meals.filter((meal) => meal.day === day);
+  const totals = dayMeals.reduce(
+    (acc, meal) => ({ protein: acc.protein + meal.protein, carbs: acc.carbs + meal.carbs, fat: acc.fat + meal.fat }),
+    { protein: 0, carbs: 0, fat: 0 },
+  );
+  const kcal = totals.protein * 4 + totals.carbs * 4 + totals.fat * 9;
+  const bmr = body.sex === "m"
+    ? 10 * body.weight + 6.25 * body.height - 5 * body.age + 5
+    : 10 * body.weight + 6.25 * body.height - 5 * body.age - 161;
+  const tdee = bmr * Number(body.level);
+
+  const plateTotals = useMemo(
+    () => plate.reduce(
+      (acc, item) => ({
+        calories: acc.calories + item.nutrition.calories,
+        protein: acc.protein + item.nutrition.protein,
+        carbs: acc.carbs + item.nutrition.carbs,
+        fat: acc.fat + item.nutrition.fat,
+      }),
+      { calories: 0, protein: 0, carbs: 0, fat: 0 },
+    ),
+    [plate],
+  );
+
+  const runSearch = async () => {
+    if (!query.trim() || searching) return;
+    setSearching(true);
+    setSearchError("");
+    setSelected(null);
+    setVariants([]);
+    setRegistered(false);
+    try {
+      const found = await searchTacoFoods(query.trim(), 14);
+      setResults(found);
+      if (!found.length) {
+        setSearchError("Não encontrei esse alimento com segurança. Tente outro nome ou uma descrição mais específica.");
+      }
+    } catch {
+      setResults([]);
+      setSearchError("A base nutricional não carregou agora. Tente novamente em instantes.");
+    } finally {
+      setSearching(false);
+    }
+  };
+
+  const chooseFood = async (food: TacoFoodSummary) => {
+    setLoadingFood(true);
+    setSearchError("");
+    setRegistered(false);
+    try {
+      const [detail, related] = await Promise.all([loadTacoFood(food.id), loadTacoVariants(food.id)]);
+      setSelected(detail);
+      const unique = new Map<number, TacoFoodSummary>();
+      unique.set(detail.id, detail);
+      related.forEach((item) => unique.set(item.id, item));
+      setVariants([...unique.values()]);
+      setResults([]);
+      setQuery(detail.base_name || query || detail.description.split(",")[0] || detail.description);
+    } catch {
+      setSearchError("Não consegui carregar os dados desse alimento. Escolha outro resultado.");
+    } finally {
+      setLoadingFood(false);
+    }
+  };
+
+  const chooseVariant = async (variant: TacoFoodSummary) => {
+    if (variant.id === selected?.id) return;
+    setLoadingFood(true);
+    setSearchError("");
+    try {
+      setSelected(await loadTacoFood(variant.id));
+    } catch {
+      setSearchError("Não consegui carregar esse preparo agora.");
+    } finally {
+      setLoadingFood(false);
+    }
+  };
+
+  const addFoodToPlate = () => {
+    if (!selected) return;
+    const amount = Math.max(1, Number(grams.replace(",", ".")) || 0);
+    const nutrition = scaleNutrition(selected, amount);
+    if (!nutrition) {
+      setSearchError("Esse item não tem os macronutrientes completos na base. Escolha outra variação.");
+      return;
+    }
+    setPlate((prev) => [
+      ...prev,
+      {
+        id: uid(),
+        foodId: selected.id,
+        name: selected.base_name || selected.description.split(",")[0] || selected.description,
+        preparation: preparationLabel(selected.preparation),
+        grams: amount,
+        nutrition,
+      },
+    ]);
+    setCalculated(false);
+    setRegistered(false);
+    setSelected(null);
+    setVariants([]);
+    setResults([]);
+    setQuery("");
+    setGrams("100");
+    setSearchError("");
+  };
+
+  const registerPlate = () => {
+    if (!plate.length) return;
+    const names = plate.map((item) => item.name).filter((name, index, array) => array.indexOf(name) === index);
+    setMeals((prev) => [
+      ...prev,
+      {
+        id: uid(),
+        day,
+        name: names.length <= 3 ? names.join(" + ") : `Prato com ${names.length} alimentos`,
+        protein: round1(plateTotals.protein),
+        carbs: round1(plateTotals.carbs),
+        fat: round1(plateTotals.fat),
+      },
+    ]);
+    setRegistered(true);
+    setPlate([]);
+    setCalculated(false);
+  };
+
+  const aliasHint = regionalAliasHint(query);
+  const selectedNutrition = selected ? scaleNutrition(selected, Math.max(1, Number(grams.replace(",", ".")) || 0)) : null;
+
+  return (
+    <>
+      <div className="no-scrollbar mt-5 flex gap-1 overflow-x-auto">
+        {WEEKDAYS.map((weekday, index) => (
+          <button
+            key={weekday}
+            type="button"
+            onClick={() => setDay(index)}
+            className={`min-w-[54px] flex-1 rounded-xl px-3 py-2 text-[10px] font-semibold ${day === index ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}
+          >
+            {weekday}
+          </button>
+        ))}
+      </div>
+
+      <section className="gold-card mt-5 p-4">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <p className="text-[10px] text-muted-foreground">Dia</p>
+            <h2 className="mt-1 font-display text-xl font-extrabold">{WEEKDAYS[day]}</h2>
+          </div>
+          <Utensils className="h-5 w-5 text-primary" />
+        </div>
+        <div className="mt-4 grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={() => setBuilderOpen((value) => !value)}
+            className="flex items-center justify-center gap-2 rounded-xl border border-primary/30 bg-primary/[0.055] py-3 text-xs font-semibold text-primary"
+          >
+            <Plus className="h-4 w-4" /> Montar prato
+          </button>
+          <button
+            type="button"
+            disabled
+            className="flex items-center justify-center gap-2 rounded-xl border border-border py-3 text-xs font-semibold text-muted-foreground opacity-60"
+            title="A análise por foto será uma facilidade premium em uma próxima etapa."
+          >
+            <Camera className="h-4 w-4" /> Foto IA · em breve
+          </button>
+        </div>
+        <p className="mt-2 text-[9px] leading-relaxed text-muted-foreground">
+          Montar prato usa uma base nutricional brasileira e não consome créditos de IA.
+        </p>
+      </section>
+
+      {builderOpen ? (
+        <section className="card-surface mt-3 p-4">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="outdo-eyebrow">PRATO / MACROS</p>
+              <h3 className="mt-1 font-display text-lg font-extrabold">Monte o que você comeu</h3>
+              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                Busque o alimento, confira o preparo e informe a quantidade em gramas.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setBuilderOpen(false)}
+              className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-secondary text-muted-foreground"
+              aria-label="Fechar montagem do prato"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+
+          <div className="mt-4 flex gap-2">
+            <input
+              value={query}
+              onChange={(event) => {
+                setQuery(event.target.value);
+                setResults([]);
+                setSelected(null);
+                setVariants([]);
+                setSearchError("");
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                  void runSearch();
+                }
+              }}
+              placeholder="Ex: arroz, aipim, frango..."
+              className="min-w-0 flex-1 rounded-xl border border-border bg-input px-4 py-3 text-sm outline-none focus:border-primary/60"
+            />
+            <button
+              type="button"
+              onClick={() => void runSearch()}
+              disabled={searching || !query.trim()}
+              className="outdo-primary-button grid h-12 w-12 shrink-0 place-items-center rounded-xl disabled:opacity-50"
+              aria-label="Buscar alimento"
+            >
+              {searching ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
+            </button>
+          </div>
+
+          {aliasHint ? (
+            <p className="mt-2 text-[10px] text-muted-foreground">
+              Entendi <strong className="text-foreground">{query}</strong> como <strong className="text-foreground">{aliasHint}</strong>.
+            </p>
+          ) : null}
+
+          {results.length ? (
+            <div className="mt-3 max-h-60 space-y-1.5 overflow-y-auto rounded-xl border border-border bg-background/40 p-2">
+              {results.map((food) => (
+                <button
+                  key={food.id}
+                  type="button"
+                  onClick={() => void chooseFood(food)}
+                  className="w-full rounded-lg px-3 py-2.5 text-left transition-colors hover:bg-secondary"
+                >
+                  <p className="text-xs font-semibold">{food.description}</p>
+                  <p className="mt-0.5 text-[9px] text-muted-foreground">{food.category || "Tabela TACO"}</p>
+                </button>
+              ))}
+            </div>
+          ) : null}
+
+          {loadingFood ? (
+            <div className="mt-3 flex items-center gap-2 rounded-xl bg-secondary px-3 py-3 text-xs text-muted-foreground">
+              <LoaderCircle className="h-4 w-4 animate-spin" /> Carregando alimento...
+            </div>
+          ) : null}
+
+          {searchError ? (
+            <div className="mt-3 rounded-xl border border-warning/25 bg-warning/[0.07] p-3">
+              <p className="text-xs font-semibold">Não vou adivinhar esse alimento</p>
+              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{searchError}</p>
+            </div>
+          ) : null}
+
+          {selected ? (
+            <div className="mt-4 rounded-2xl border border-border bg-secondary/35 p-4">
+              <p className="text-sm font-bold">{selected.description}</p>
+              <p className="mt-1 text-[10px] text-muted-foreground">Valores nutricionais por 100 g na TACO.</p>
+
+              <div className="mt-4">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">Como foi preparado?</p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {variants.length ? variants.map((variant) => (
+                    <button
+                      key={variant.id}
+                      type="button"
+                      onClick={() => void chooseVariant(variant)}
+                      className={`rounded-full border px-3 py-2 text-[10px] font-semibold ${variant.id === selected.id ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background text-muted-foreground"}`}
+                    >
+                      {preparationLabel(variant.preparation)}
+                    </button>
+                  )) : (
+                    <span className="rounded-full border border-border bg-background px-3 py-2 text-[10px] font-semibold text-muted-foreground">
+                      {preparationLabel(selected.preparation)}
+                    </span>
+                  )}
+                </div>
+                <p className="mt-2 text-[9px] leading-relaxed text-muted-foreground">
+                  Só mostramos preparos que têm dado nutricional disponível para esse alimento. Assim o Outdo não inventa macros.
+                </p>
+              </div>
+
+              <label className="mt-4 block text-[10px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">
+                Quantidade
+                <div className="mt-2 flex items-center gap-2">
+                  <input
+                    value={grams}
+                    onChange={(event) => setGrams(event.target.value)}
+                    inputMode="decimal"
+                    className="min-w-0 flex-1 rounded-xl border border-border bg-input px-4 py-3 text-sm text-foreground outline-none focus:border-primary/60"
+                  />
+                  <span className="text-xs font-bold text-muted-foreground">gramas</span>
+                </div>
+              </label>
+
+              {selectedNutrition ? (
+                <div className="mt-3 grid grid-cols-4 gap-1.5">
+                  <MiniMacro label="kcal" value={selectedNutrition.calories} />
+                  <MiniMacro label="Prot" value={selectedNutrition.protein} suffix="g" />
+                  <MiniMacro label="Carb" value={selectedNutrition.carbs} suffix="g" />
+                  <MiniMacro label="Gord" value={selectedNutrition.fat} suffix="g" />
+                </div>
+              ) : null}
+
+              <button type="button" onClick={addFoodToPlate} className="outdo-primary-button mt-3 w-full rounded-xl py-3 text-sm">
+                Adicionar alimento ao prato
+              </button>
+            </div>
+          ) : null}
+
+          {plate.length ? (
+            <div className="mt-5">
+              <div className="flex items-end justify-between gap-3">
+                <div>
+                  <p className="outdo-eyebrow">SEU PRATO</p>
+                  <h4 className="mt-1 font-display text-base font-extrabold">{plate.length} {plate.length === 1 ? "alimento" : "alimentos"}</h4>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPlate([]);
+                    setCalculated(false);
+                  }}
+                  className="text-[10px] font-semibold text-muted-foreground"
+                >
+                  Limpar
+                </button>
+              </div>
+
+              <div className="mt-3 space-y-2">
+                {plate.map((item) => (
+                  <div key={item.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-xl border border-border bg-background/45 px-3.5 py-3">
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-bold">{item.name}</p>
+                      <p className="mt-0.5 text-[9px] text-muted-foreground">{item.grams} g · {item.preparation}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPlate((prev) => prev.filter((entry) => entry.id !== item.id));
+                        setCalculated(false);
+                      }}
+                      className="grid h-8 w-8 place-items-center rounded-lg text-muted-foreground hover:text-destructive"
+                      aria-label={`Remover ${item.name}`}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setCalculated(true)}
+                className="outdo-primary-button mt-3 w-full rounded-xl py-3 text-sm"
+              >
+                Calcular macros
+              </button>
+
+              {calculated ? (
+                <div className="mt-3 rounded-2xl border border-primary/25 bg-primary/[0.055] p-4">
+                  <div className="flex items-end justify-between gap-3">
+                    <div>
+                      <p className="text-[10px] text-muted-foreground">Estimativa do prato</p>
+                      <p className="mt-1 font-display text-2xl font-extrabold">{Math.round(plateTotals.calories)} kcal</p>
+                    </div>
+                    <Check className="h-5 w-5 text-primary" />
+                  </div>
+                  <div className="mt-3 grid grid-cols-3 gap-2">
+                    <Macro label="Proteína" value={plateTotals.protein} />
+                    <Macro label="Carbo" value={plateTotals.carbs} />
+                    <Macro label="Gordura" value={plateTotals.fat} />
+                  </div>
+                  <button type="button" onClick={registerPlate} className="mt-3 w-full rounded-xl border border-primary/30 bg-background py-3 text-sm font-bold text-primary">
+                    Registrar na dieta
+                  </button>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+
+          {registered ? (
+            <div className="mt-3 flex items-center gap-2 rounded-xl border border-success/25 bg-success/[0.07] px-3 py-3 text-xs font-semibold text-success">
+              <Check className="h-4 w-4" /> Refeição registrada.
+            </div>
+          ) : null}
+
+          <p className="mt-4 text-[9px] leading-relaxed text-muted-foreground">
+            Fonte nutricional: TACO/NEPA-Unicamp. Os valores são calculados proporcionalmente às gramas informadas. Marcas, receitas e quantidade real de óleo podem alterar o resultado.
+          </p>
+        </section>
+      ) : null}
+
+      <div className="mt-4 space-y-2">
+        {dayMeals.map((meal) => (
+          <div key={meal.id} className="card-surface grid grid-cols-[1fr_auto] items-center gap-3 p-4">
+            <div>
+              <p className="text-sm font-bold">{meal.name}</p>
+              <p className="mt-1 text-[9px] text-muted-foreground">P {round1(meal.protein)}g · C {round1(meal.carbs)}g · G {round1(meal.fat)}g</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setMeals((prev) => prev.filter((item) => item.id !== meal.id))}
+              className="text-muted-foreground"
+              aria-label={`Remover ${meal.name}`}
+            >
+              <Trash2 className="h-4 w-4" />
+            </button>
+          </div>
+        ))}
+      </div>
+
+      <section className="card-surface mt-4 p-4">
+        <div className="flex items-end justify-between gap-3">
+          <div>
+            <p className="text-[10px] text-muted-foreground">Total do dia</p>
+            <p className="mt-1 font-display text-2xl font-extrabold">{Math.round(kcal)} kcal</p>
+          </div>
+          <p className="text-[9px] text-muted-foreground">P {round1(totals.protein)}g · C {round1(totals.carbs)}g · G {round1(totals.fat)}g</p>
+        </div>
+      </section>
+
+      <section className="card-surface mt-5 p-4">
+        <h2 className="font-display text-lg font-extrabold">Gasto diário</h2>
+        <div className="mt-4 grid grid-cols-2 gap-2">
+          <label className="text-[10px] text-muted-foreground">
+            Sexo
+            <select value={body.sex} onChange={(event) => setBody({ ...body, sex: event.target.value })} className="mt-1 w-full rounded-xl bg-input px-3 py-3 text-sm text-foreground outline-none">
+              <option value="m">Masculino</option>
+              <option value="f">Feminino</option>
+            </select>
+          </label>
+          <label className="text-[10px] text-muted-foreground">Idade<input type="number" value={body.age} onChange={(event) => setBody({ ...body, age: Number(event.target.value) })} className="mt-1 w-full rounded-xl bg-input px-3 py-3 text-sm outline-none" /></label>
+          <label className="text-[10px] text-muted-foreground">Altura<input type="number" value={body.height} onChange={(event) => setBody({ ...body, height: Number(event.target.value) })} className="mt-1 w-full rounded-xl bg-input px-3 py-3 text-sm outline-none" /></label>
+          <label className="text-[10px] text-muted-foreground">Peso<input type="number" value={body.weight} onChange={(event) => setBody({ ...body, weight: Number(event.target.value) })} className="mt-1 w-full rounded-xl bg-input px-3 py-3 text-sm outline-none" /></label>
+        </div>
+        <label className="mt-2 block text-[10px] text-muted-foreground">
+          Nível
+          <select value={body.level} onChange={(event) => setBody({ ...body, level: event.target.value })} className="mt-1 w-full rounded-xl bg-input px-3 py-3 text-sm text-foreground outline-none">
+            <option value="1.2">Sedentário</option>
+            <option value="1.375">Leve</option>
+            <option value="1.55">Moderado</option>
+            <option value="1.725">Intenso</option>
+            <option value="1.9">Atleta</option>
+          </select>
+        </label>
+        <div className="mt-4 flex items-center justify-between border-t border-border pt-4">
+          <span className="text-xs text-muted-foreground">Gasto estimado</span>
+          <span className="font-display text-xl font-extrabold">{Math.round(tdee)} kcal</span>
+        </div>
+      </section>
+    </>
+  );
+}
+
+function Macro({ label, value }: { label: string; value: number }) {
+  return (
+    <div className="rounded-xl bg-secondary px-3 py-3 text-center">
+      <p className="text-[9px] text-muted-foreground">{label}</p>
+      <p className="mt-1 font-display text-lg font-extrabold">≈ {round1(value)}g</p>
+    </div>
+  );
+}
+
+function MiniMacro({ label, value, suffix = "" }: { label: string; value: number; suffix?: string }) {
+  return (
+    <div className="rounded-lg bg-background/70 px-2 py-2 text-center">
+      <p className="text-[8px] text-muted-foreground">{label}</p>
+      <p className="mt-0.5 text-[11px] font-bold">{round1(value)}{suffix}</p>
+    </div>
+  );
+}
