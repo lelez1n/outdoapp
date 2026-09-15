@@ -55,7 +55,8 @@ const LANGUAGES = [
 
 function Perfil() {
   const [name, setName] = useStored("username", "Usuário");
-  const [appearanceMode, setAppearanceMode] = useStored<AppearanceMode>("appearanceMode", "dark");
+  const [storedAppearanceMode, setAppearanceMode] = useStored<AppearanceMode | "black">("appearanceMode", "dark");
+  const appearanceMode: AppearanceMode = storedAppearanceMode === "black" ? "dark" : storedAppearanceMode;
   const [accentColor, setAccentColor] = useStored("accentColor", DEFAULT_ACCENT);
   const [appLanguage, setAppLanguage] = useStored("appLanguage", "pt-BR");
   const [notif, setNotif] = useStored("notif", false);
@@ -68,6 +69,7 @@ function Perfil() {
 
   const changeAccent = (color: string) => {
     const normalized = color.toUpperCase();
+    if (storedAppearanceMode === "black") setAppearanceMode("dark");
     setAccentColor(normalized);
     applyAppearance(appearanceMode, normalized);
   };
