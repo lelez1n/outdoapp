@@ -23,8 +23,6 @@ export type ScaledNutrition = {
 
 const TACO_BASE = "https://brolesi.github.io/taco";
 
-// Only aliases that are common and reasonably unambiguous are normalized automatically.
-// Ambiguous terms stay as typed so the UI can ask the user to choose instead of guessing.
 const REGIONAL_ALIASES: Record<string, string> = {
   aipim: "mandioca",
   macaxeira: "mandioca",
@@ -71,6 +69,14 @@ export function regionalAliasHint(value: string) {
   return canonical && canonical !== normalized ? canonical : null;
 }
 
+function inferredPreparation(food: TacoFoodSummary) {
+  const explicit = normalizeFoodText(food.preparation ?? "");
+  if (explicit) return explicit;
+  const source = normalizeFoodText(food.description);
+  const terms = ["cozido", "cozida", "grelhado", "grelhada", "assado", "assada", "refogado", "refogada", "frito", "frita", "cru", "crua", "torrado", "torrada"];
+  return terms.find((term) => source.includes(term)) ?? "";
+}
+
 export function preparationLabel(value?: string | null) {
   const prep = normalizeFoodText(value ?? "");
   const labels: Record<string, string> = {
@@ -93,19 +99,29 @@ export function preparationLabel(value?: string | null) {
 }
 
 function friendlyFoodDescription(food: TacoFoodSummary) {
-  const original = food.description;
+  const original = String(food.description || "").trim();
+  const normalizedOriginal = normalizeFoodText(original);
   const baseRaw = String(food.base_name || original.split(",")[0] || original).trim();
   const base = normalizeFoodText(baseRaw);
-  const qualifiers = normalizeFoodText(food.qualifiers ?? "");
-  const prep = preparationLabel(food.preparation);
+  const qualifierSource = normalizeFoodText(`${food.qualifiers ?? ""} ${original}`);
+  const prepRaw = inferredPreparation(food);
+  const prep = preparationLabel(prepRaw || food.preparation);
   const prepSuffix = prep === "Como está na tabela" ? "" : ` ${prep.toLowerCase()}`;
 
-  // TACO calls the everyday polished white rice "tipo 1". Most users do not use
-  // that technical wording, so present it in the language they actually know.
-  if (base === "arroz") {
-    if (qualifiers.includes("tipo 1")) return `Arroz branco${prepSuffix} · comum`;
-    if (qualifiers.includes("tipo 2")) return `Arroz branco${prepSuffix} · tipo 2`;
-    if (qualifiers.includes("integral")) return `Arroz integral${prepSuffix}`;
+  if (base === "arroz" || normalizedOriginal.startsWith("arroz")) {
+    if (qualifierSource.includes("integral")) return `Arroz integral${prepSuffix}`;
+    if (qualifierSource.includes("tipo 1")) return `Arroz branco${prepSuffix}`;
+    if (qualifierSource.includes("tipo 2")) return `Arroz branco${prepSuffix} · alternativa`;
+    if (!qualifierSource.includes("carreteiro")) return `Arroz${prepSuffix}`;
+  }
+
+  if ((base === "feijao" || normalizedOriginal.startsWith("feijao")) && prepSuffix) {
+    const color = ["preto", "carioca", "fradinho", "branco", "roxinho"].find((term) => qualifierSource.includes(term));
+    return color ? `Feijão ${color}${prepSuffix}` : `Feijão${prepSuffix}`;
+  }
+
+  if ((base.includes("frango") || normalizedOriginal.includes("frango")) && qualifierSource.includes("peito")) {
+    return `Peito de frango${prepSuffix}`;
   }
 
   return original;
@@ -145,9 +161,9 @@ function foodSearchScore(food: TacoFoodSummary, rawQuery: string) {
   const query = canonicalFoodQuery(rawQuery);
   if (!query) return -1;
   const description = normalizeFoodText(food.description);
-  const base = normalizeFoodText(food.base_name ?? "");
-  const qualifiers = normalizeFoodText(food.qualifiers ?? "");
-  const prep = normalizeFoodText(food.preparation ?? "");
+  const base = normalizeFoodText(food.base_name ?? food.description.split(",")[0] ?? "");
+  const qualifiers = normalizeFoodText(`${food.qualifiers ?? ""} ${food.description}`);
+  const prep = inferredPreparation(food);
   const tokens = query.split(" ").filter(Boolean);
   const searchable = `${description} ${base} ${qualifiers} ${prep}`;
   if (!tokens.every((token) => searchable.includes(token))) return -1;
@@ -161,22 +177,21 @@ function foodSearchScore(food: TacoFoodSummary, rawQuery: string) {
 
   const queryMentionsPreparation = ["cru", "crua", "cozido", "cozida", "frito", "frita", "assado", "assada", "grelhado", "grelhada", "refogado", "refogada"].some((term) => query.includes(term));
   if (!queryMentionsPreparation) {
-    if (prep === "cozido" || prep === "cozida") score += 24;
-    else if (prep === "grelhado" || prep === "grelhada") score += 18;
-    else if (prep === "assado" || prep === "assada") score += 15;
-    else if (prep === "refogado" || prep === "refogada") score += 12;
-    else if (prep === "frito" || prep === "frita") score += 7;
-    else if (prep === "cru" || prep === "crua") score -= 8;
+    if (prep === "cozido" || prep === "cozida") score += 40;
+    else if (prep === "grelhado" || prep === "grelhada") score += 24;
+    else if (prep === "assado" || prep === "assada") score += 20;
+    else if (prep === "refogado" || prep === "refogada") score += 18;
+    else if (prep === "frito" || prep === "frita") score += 8;
+    else if (prep === "cru" || prep === "crua") score -= 30;
   }
 
-  // Generic searches should surface the familiar everyday option before technical
-  // variants or complete dishes. The other TACO entries remain available below.
   if (query === "arroz") {
-    if (base === "arroz") score += 35;
-    if (qualifiers.includes("tipo 1")) score += 35;
-    if (prep === "cozido" || prep === "cozida") score += 35;
-    if (qualifiers.includes("tipo 2")) score -= 8;
-    if (base.includes("carreteiro") || description.includes("carreteiro")) score -= 55;
+    if (base === "arroz" || description.startsWith("arroz")) score += 40;
+    if (qualifiers.includes("tipo 1")) score += 55;
+    if (prep === "cozido" || prep === "cozida") score += 60;
+    if (qualifiers.includes("tipo 2")) score -= 20;
+    if (qualifiers.includes("integral")) score += 10;
+    if (qualifiers.includes("carreteiro") || description.includes("carreteiro")) score -= 70;
   }
 
   if (query === "carne" || query === "carne bovina") {
@@ -187,7 +202,8 @@ function foodSearchScore(food: TacoFoodSummary, rawQuery: string) {
   }
 
   if (query === "frango" || query === "peito de frango") {
-    if (searchable.includes("peito")) score += 25;
+    if (searchable.includes("peito")) score += 35;
+    if (prep === "grelhado" || prep === "cozido" || prep === "assado") score += 15;
     if (searchable.includes("figado") || searchable.includes("coracao")) score -= 22;
   }
 
