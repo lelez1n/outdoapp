@@ -345,39 +345,24 @@ function withCachePolicy(request: Request, response: Response) {
   });
 }
 
-function isLovablePreview(request: Request) {
-  const url = new URL(request.url);
-  return url.searchParams.has("__lovable_sha") || url.searchParams.has("__lovable_load_id");
-}
-
 function withSecurityHeaders(request: Request, response: Response) {
   const headers = new Headers(response.headers);
   const url = new URL(request.url);
-  const lovablePreview = isLovablePreview(request);
+  const framedRequest = request.headers.get("sec-fetch-dest") === "iframe";
 
   headers.set("X-Content-Type-Options", "nosniff");
   headers.set("Referrer-Policy", "no-referrer");
   headers.set("Permissions-Policy", "camera=(self), microphone=(), geolocation=(), payment=()");
 
-  if (lovablePreview) {
-    // Lovable renders this URL inside its editor preview. Keep production locked down,
-    // but allow only Lovable origins to frame requests carrying Lovable's preview markers.
-    headers.delete("X-Frame-Options");
-    headers.set("Cross-Origin-Opener-Policy", "unsafe-none");
-    headers.set("Cross-Origin-Resource-Policy", "cross-origin");
-    headers.set(
-      "Content-Security-Policy",
-      "base-uri 'self'; object-src 'none'; frame-ancestors https://lovable.dev https://*.lovable.dev; form-action 'self'; upgrade-insecure-requests",
-    );
-  } else {
-    headers.set("X-Frame-Options", "DENY");
-    headers.set("Cross-Origin-Opener-Policy", "same-origin");
-    headers.set("Cross-Origin-Resource-Policy", "same-origin");
-    headers.set(
-      "Content-Security-Policy",
-      "base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; upgrade-insecure-requests",
-    );
-  }
+  // X-Frame-Options cannot express a safe allowlist. CSP frame-ancestors can, so
+  // framing stays blocked everywhere except the app itself and Lovable's editor/preview.
+  headers.delete("X-Frame-Options");
+  headers.set("Cross-Origin-Opener-Policy", framedRequest ? "unsafe-none" : "same-origin");
+  headers.set("Cross-Origin-Resource-Policy", framedRequest ? "cross-origin" : "same-origin");
+  headers.set(
+    "Content-Security-Policy",
+    "base-uri 'self'; object-src 'none'; frame-ancestors 'self' https://lovable.dev https://*.lovable.dev https://lovable.app https://*.lovable.app https://lovableproject.com https://*.lovableproject.com; form-action 'self'; upgrade-insecure-requests",
+  );
 
   if (url.protocol === "https:") {
     headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
