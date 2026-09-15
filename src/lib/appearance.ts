@@ -89,6 +89,15 @@ export function applyAppearance(mode: AppearanceMode, accent: string) {
   document
     .querySelector('meta[name="theme-color"]')
     ?.setAttribute("content", blackMode ? "#000000" : resolved === "light" ? "#F7F6F2" : "#070706");
+
+  if (typeof window !== "undefined") {
+    try {
+      localStorage.setItem("outdo:appearanceMode", JSON.stringify(mode));
+      localStorage.setItem("outdo:accentColor", JSON.stringify(sanitizeAccent(accent)));
+    } catch {
+      // Preferência visual continua aplicada mesmo se o cache local estiver indisponível.
+    }
+  }
 }
 
 export function getStoredAppearance() {
