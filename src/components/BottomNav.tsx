@@ -6,13 +6,13 @@ import { useAccessState } from "@/lib/access-guard";
 
 const mainItems: { to: string; label: string; glyph: OutdoGlyphName; exact?: boolean }[] = [
   { to: "/", label: "Hoje", glyph: "today", exact: true },
+  { to: "/tarefas", label: "Tarefas", glyph: "task" },
   { to: "/sono", label: "Sono", glyph: "sleep" },
   { to: "/treinos", label: "Treino", glyph: "training" },
   { to: "/foco", label: "Foco", glyph: "focus" },
 ];
 
 const moreItems: { to: string; label: string; detail: string; glyph: OutdoGlyphName }[] = [
-  { to: "/tarefas", label: "Tarefas", detail: "Hoje, futuras e atrasadas", glyph: "task" },
   { to: "/metas", label: "Metas", detail: "Progresso visível", glyph: "goal" },
   { to: "/financas", label: "Finanças", detail: "Controle + IA", glyph: "finance" },
   { to: "/mapa", label: "Mapa", detail: "Áreas da sua vida", glyph: "map" },
