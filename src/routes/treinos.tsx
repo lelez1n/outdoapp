@@ -30,6 +30,7 @@ type SetKind = "aquecimento" | "trabalho" | "falha";
 type WorkoutSet = { id: string; kind: SetKind; load: string; reps: string; done: boolean };
 type Exercise = { id: string; name: string; photo?: string; restSeconds: number; sets: WorkoutSet[] };
 type Workout = { id: string; name: string; exercises: Exercise[] };
+type WorkoutPhotos = Record<string, string>;
 type RestState = {
   exerciseId: string;
   exerciseName: string;
@@ -91,13 +92,15 @@ function Treinos() {
 }
 
 function TreinoTab() {
-  const [workouts, setWorkouts] = useStored<Workout[]>("workoutsV2", DEFAULT_WORKOUTS);
+  const [workouts, setWorkouts, workoutsLoaded] = useStored<Workout[]>("workoutsV2", DEFAULT_WORKOUTS);
+  const [workoutPhotos, setWorkoutPhotos, photosLoaded] = useStored<WorkoutPhotos>("workoutPhotos", {});
   const [selected, setSelected] = useState(workouts[0]?.id ?? "tA");
   const [exerciseName, setExerciseName] = useState("");
   const [rest, setRest] = useState<RestState>(null);
   const [photoOpen, setPhotoOpen] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!workoutsLoaded) return;
     const previousDemoData =
       workouts.length === 5 &&
       workouts.every((workout, index) =>
@@ -108,7 +111,36 @@ function TreinoTab() {
       );
 
     if (previousDemoData) setWorkouts(emptyWorkouts());
-  }, []);
+  }, [workoutsLoaded]);
+
+  useEffect(() => {
+    if (!workoutsLoaded || !photosLoaded) return;
+    const legacyPhotos = workouts.flatMap((workout) =>
+      workout.exercises
+        .filter((exercise) => Boolean(exercise.photo))
+        .map((exercise) => [exercise.id, exercise.photo as string] as const),
+    );
+    if (!legacyPhotos.length) return;
+
+    setWorkoutPhotos((current) => {
+      const next = { ...current };
+      legacyPhotos.forEach(([id, photo]) => {
+        if (!next[id]) next[id] = photo;
+      });
+      return next;
+    });
+
+    setWorkouts((current) =>
+      current.map((workout) => ({
+        ...workout,
+        exercises: workout.exercises.map((exercise) => {
+          if (!exercise.photo) return exercise;
+          const { photo: _legacyPhoto, ...withoutPhoto } = exercise;
+          return withoutPhoto;
+        }),
+      })),
+    );
+  }, [photosLoaded, workoutsLoaded]);
 
   const workoutIndex = Math.max(0, workouts.findIndex((item) => item.id === selected));
   const workout = workouts[workoutIndex] ?? workouts[0];
@@ -139,6 +171,12 @@ function TreinoTab() {
     };
   }, [rest?.endAt]);
 
+  useEffect(() => {
+    if (rest?.remaining !== 0) return;
+    const timer = window.setTimeout(() => setRest(null), 1800);
+    return () => window.clearTimeout(timer);
+  }, [rest?.remaining]);
+
   const updateWorkout = (updater: (workout: Workout) => Workout) =>
     setWorkouts((prev) => prev.map((item) => (item.id === selected ? updater(item) : item)));
 
@@ -159,29 +197,45 @@ function TreinoTab() {
     setExerciseName("");
   };
 
+  const removeExercise = (exerciseId: string) => {
+    updateWorkout((current) => ({
+      ...current,
+      exercises: current.exercises.filter((item) => item.id !== exerciseId),
+    }));
+    setWorkoutPhotos((current) => {
+      if (!current[exerciseId]) return current;
+      const next = { ...current };
+      delete next[exerciseId];
+      return next;
+    });
+    setRest((current) => current?.exerciseId === exerciseId ? null : current);
+  };
+
   const finishSet = (exercise: Exercise, setId: string) => {
-    let shouldStartRest = false;
+    const target = exercise.sets.find((set) => set.id === setId);
+    if (!target) return;
+    const willComplete = !target.done;
 
     updateExercise(exercise.id, (current) => ({
       ...current,
-      sets: current.sets.map((set) => {
-        if (set.id !== setId) return set;
-        const nextDone = !set.done;
-        if (nextDone) shouldStartRest = true;
-        return { ...set, done: nextDone };
-      }),
+      sets: current.sets.map((set) =>
+        set.id === setId ? { ...set, done: !set.done } : set,
+      ),
     }));
 
-    if (shouldStartRest) {
-      const total = Math.max(15, exercise.restSeconds);
-      setRest({
-        exerciseId: exercise.id,
-        exerciseName: exercise.name,
-        total,
-        remaining: total,
-        endAt: Date.now() + total * 1000,
-      });
+    if (!willComplete) {
+      setRest((current) => current?.exerciseId === exercise.id ? null : current);
+      return;
     }
+
+    const total = Math.max(15, exercise.restSeconds);
+    setRest({
+      exerciseId: exercise.id,
+      exerciseName: exercise.name,
+      total,
+      remaining: total,
+      endAt: Date.now() + total * 1000,
+    });
   };
 
   return (
@@ -244,22 +298,22 @@ function TreinoTab() {
 
       <div className="mt-4 space-y-3">
         {workout?.exercises.length ? (
-          workout.exercises.map((exercise, index) => (
-            <ExerciseCard
-              key={exercise.id}
-              exercise={exercise}
-              index={index}
-              onUpdate={(updater) => updateExercise(exercise.id, updater)}
-              onRemove={() =>
-                updateWorkout((current) => ({
-                  ...current,
-                  exercises: current.exercises.filter((item) => item.id !== exercise.id),
-                }))
-              }
-              onFinishSet={(setId) => finishSet(exercise, setId)}
-              onOpenPhoto={() => exercise.photo && setPhotoOpen(exercise.photo)}
-            />
-          ))
+          workout.exercises.map((exercise, index) => {
+            const photo = workoutPhotos[exercise.id] ?? exercise.photo;
+            return (
+              <ExerciseCard
+                key={exercise.id}
+                exercise={exercise}
+                photo={photo}
+                index={index}
+                onUpdate={(updater) => updateExercise(exercise.id, updater)}
+                onPhotoCaptured={(nextPhoto) => setWorkoutPhotos((current) => ({ ...current, [exercise.id]: nextPhoto }))}
+                onRemove={() => removeExercise(exercise.id)}
+                onFinishSet={(setId) => finishSet(exercise, setId)}
+                onOpenPhoto={() => photo && setPhotoOpen(photo)}
+              />
+            );
+          })
         ) : (
           <div className="card-surface px-5 py-12 text-center">
             <Dumbbell className="mx-auto h-5 w-5 text-primary" />
@@ -269,43 +323,7 @@ function TreinoTab() {
         )}
       </div>
 
-      {rest ? (
-        <div
-          className={`fixed inset-x-3 bottom-[92px] z-[55] mx-auto max-w-xl overflow-hidden rounded-xl border px-2.5 py-2 shadow-[0_10px_28px_rgba(0,0,0,0.24)] ${
-            rest.remaining === 0
-              ? "border-primary bg-primary text-primary-foreground"
-              : "border-primary/30 bg-card"
-          }`}
-        >
-          <div className="flex items-center gap-2">
-            <div
-              className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg ${
-                rest.remaining === 0 ? "bg-black/10" : "bg-primary/10 text-primary"
-              }`}
-            >
-              <TimerReset className="h-3.5 w-3.5" />
-            </div>
-            <p className="min-w-0 flex-1 truncate text-[9px] opacity-70">Descanso · {rest.exerciseName}</p>
-            <p className="font-display text-lg font-extrabold tabular-nums">{formatRest(rest.remaining)}</p>
-            <button
-              type="button"
-              onClick={() => setRest(null)}
-              className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-black/10"
-              aria-label="Fechar descanso"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          </div>
-          <div className="mt-1.5 h-0.5 overflow-hidden rounded-full bg-black/10">
-            <div
-              className="h-full bg-current transition-[width] duration-300"
-              style={{
-                width: `${rest.total ? ((rest.total - rest.remaining) / rest.total) * 100 : 100}%`,
-              }}
-            />
-          </div>
-        </div>
-      ) : null}
+      {rest ? <CompactRestTimer rest={rest} onClose={() => setRest(null)} /> : null}
 
       {photoOpen ? (
         <div
@@ -316,6 +334,7 @@ function TreinoTab() {
             type="button"
             className="absolute right-4 top-4 grid h-11 w-11 place-items-center rounded-xl bg-white/10 text-white"
             onClick={() => setPhotoOpen(null)}
+            aria-label="Fechar foto"
           >
             <X className="h-5 w-5" />
           </button>
@@ -330,17 +349,60 @@ function TreinoTab() {
   );
 }
 
+function CompactRestTimer({ rest, onClose }: { rest: NonNullable<RestState>; onClose: () => void }) {
+  const size = 66;
+  const stroke = 4;
+  const radius = (size - stroke) / 2;
+  const circumference = 2 * Math.PI * radius;
+  const fraction = rest.total > 0 ? Math.max(0, Math.min(1, rest.remaining / rest.total)) : 0;
+  const dashOffset = circumference * (1 - fraction);
+
+  return (
+    <button
+      type="button"
+      onClick={onClose}
+      aria-label={`Descanso ${rest.exerciseName}: ${formatRest(rest.remaining)} restantes. Toque para fechar.`}
+      className={`fixed bottom-[94px] left-3 z-[60] grid h-[70px] w-[70px] place-items-center rounded-full border bg-card/95 shadow-[0_10px_28px_rgba(0,0,0,0.34)] backdrop-blur ${rest.remaining === 0 ? "border-success/60" : "border-primary/30"}`}
+    >
+      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="absolute inset-0 m-auto -rotate-90" aria-hidden="true">
+        <circle cx={size / 2} cy={size / 2} r={radius} fill="none" stroke="currentColor" strokeWidth={stroke} className="text-secondary" />
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={radius}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={stroke}
+          strokeLinecap="round"
+          strokeDasharray={circumference}
+          strokeDashoffset={dashOffset}
+          className={rest.remaining === 0 ? "text-success" : "text-primary"}
+          style={{ transition: "stroke-dashoffset 240ms linear" }}
+        />
+      </svg>
+      <span className="relative z-10 grid place-items-center text-center">
+        <TimerReset className={`h-3.5 w-3.5 ${rest.remaining === 0 ? "text-success" : "text-primary"}`} />
+        <span className="mt-0.5 font-mono text-[9px] font-bold tabular-nums text-foreground">{rest.remaining === 0 ? "OK" : formatRest(rest.remaining)}</span>
+      </span>
+    </button>
+  );
+}
+
 function ExerciseCard({
   exercise,
+  photo,
   index,
   onUpdate,
+  onPhotoCaptured,
   onRemove,
   onFinishSet,
   onOpenPhoto,
 }: {
   exercise: Exercise;
+  photo: string | undefined;
   index: number;
   onUpdate: (updater: (exercise: Exercise) => Exercise) => void;
+  onPhotoCaptured: (photo: string) => void;
   onRemove: () => void;
   onFinishSet: (setId: string) => void;
   onOpenPhoto: () => void;
@@ -371,6 +433,10 @@ function ExerciseCard({
     };
   }, []);
 
+  useEffect(() => {
+    setRestMinutesDraft(formatEditableMinutes(exercise.restSeconds));
+  }, [exercise.restSeconds]);
+
   const openCamera = async () => {
     setCameraError("");
     if (!navigator.mediaDevices?.getUserMedia) {
@@ -399,7 +465,7 @@ function ExerciseCard({
     const video = videoRef.current;
     if (!video || video.videoWidth <= 0 || video.videoHeight <= 0) return;
 
-    const max = 720;
+    const max = 640;
     const scale = Math.min(1, max / Math.max(video.videoWidth, video.videoHeight));
     const canvas = document.createElement("canvas");
     canvas.width = Math.max(1, Math.round(video.videoWidth * scale));
@@ -407,8 +473,8 @@ function ExerciseCard({
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
     ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-    const photo = canvas.toDataURL("image/jpeg", 0.72);
-    onUpdate((current) => ({ ...current, photo }));
+    const nextPhoto = canvas.toDataURL("image/jpeg", 0.7);
+    onPhotoCaptured(nextPhoto);
     stopCamera();
   };
 
@@ -462,10 +528,10 @@ function ExerciseCard({
               className="group relative grid h-24 place-items-center overflow-hidden rounded-xl border border-dashed border-border bg-secondary/55"
               aria-label={`Tirar foto da máquina de ${exercise.name}`}
             >
-              {exercise.photo ? (
+              {photo ? (
                 <>
                   <img
-                    src={exercise.photo}
+                    src={photo}
                     alt={`Máquina usada em ${exercise.name}`}
                     className="h-full w-full object-cover"
                   />
@@ -523,7 +589,7 @@ function ExerciseCard({
 
           {cameraError ? <p className="mt-2 text-[10px] leading-relaxed text-destructive">{cameraError}</p> : null}
 
-          {exercise.photo ? (
+          {photo ? (
             <button
               type="button"
               onClick={onOpenPhoto}
@@ -605,7 +671,7 @@ function ExerciseCard({
                       ? "border-primary bg-primary text-primary-foreground shadow-[0_0_0_3px_color-mix(in_oklab,var(--color-primary)_12%,transparent)]"
                       : "border-border bg-secondary text-muted-foreground"
                   }`}
-                  aria-label={`Marcar série ${setIndex + 1}`}
+                  aria-label={`${set.done ? "Desmarcar" : "Marcar"} série ${setIndex + 1}`}
                 >
                   {set.done ? <Check className="h-4 w-4" strokeWidth={2.8} /> : <span className="text-[9px]">{setIndex + 1}</span>}
                 </button>
