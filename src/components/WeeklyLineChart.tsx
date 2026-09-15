@@ -12,7 +12,6 @@ type WeeklyLineChartProps = {
 
 const WIDTH = 700;
 const HEIGHT = 170;
-const PAD_X = 24;
 const PAD_Y = 22;
 
 function clamp(value: number) {
@@ -42,10 +41,12 @@ function smoothPath(coords: { x: number; y: number }[]) {
 
 export function WeeklyLineChart({ points, labels, ariaLabel }: WeeklyLineChartProps) {
   const safePoints = Array.from({ length: 7 }, (_, index) => points[index] ?? { value: 0, color: "#5E626B" });
-  const step = (WIDTH - PAD_X * 2) / Math.max(1, safePoints.length - 1);
+  const columnWidth = WIDTH / safePoints.length;
   const chartHeight = HEIGHT - PAD_Y * 2;
   const coords = safePoints.map((point, index) => ({
-    x: PAD_X + step * index,
+    // Each SVG point sits exactly at the center of the same 1/7 column used by
+    // the labels below. This keeps Monday through Sunday visually locked together.
+    x: columnWidth * (index + 0.5),
     y: PAD_Y + (1 - clamp(point.value)) * chartHeight,
     color: point.color,
     label: point.label,
