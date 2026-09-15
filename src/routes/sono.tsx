@@ -18,23 +18,33 @@ export const Route = createFileRoute("/sono")({
   component: Sono,
 });
 
-type Quality = "Ruim" | "Regular" | "Boa";
+type Quality = "Mal" | "Mais ou menos" | "Bem" | "Muito bem";
+type LegacyQuality = "Ruim" | "Regular" | "Boa";
+type StoredQuality = Quality | LegacyQuality;
 type SleepEntry = {
   bedtime: string;
   wake: string;
   minutes: number;
-  quality: Quality;
+  quality: StoredQuality;
 };
 type SleepLog = Record<string, SleepEntry>;
 
 const qualities: { value: Quality; label: string }[] = [
-  { value: "Ruim", label: "Ruim" },
-  { value: "Regular", label: "Regular" },
-  { value: "Boa", label: "Bem" },
+  { value: "Mal", label: "Mal" },
+  { value: "Mais ou menos", label: "Mais ou menos" },
+  { value: "Bem", label: "Bem" },
+  { value: "Muito bem", label: "Muito bem" },
 ];
 
 const HOURS = Array.from({ length: 24 }, (_, index) => String(index).padStart(2, "0"));
 const MINUTES = Array.from({ length: 60 }, (_, index) => String(index).padStart(2, "0"));
+
+function normalizeQuality(value: StoredQuality): Quality {
+  if (value === "Ruim") return "Mal";
+  if (value === "Regular") return "Mais ou menos";
+  if (value === "Boa") return "Bem";
+  return value;
+}
 
 function timeToMinutes(value: string) {
   const [h, m] = value.split(":").map(Number);
@@ -64,8 +74,10 @@ function durationSignal(totalMinutes: number) {
 
 function sleepSignal(entry?: SleepEntry) {
   if (!entry) return { color: "#5E626B", label: "—" };
-  if (entry.quality === "Ruim") return { color: "#EF5350", label: "ruim" };
-  if (entry.quality === "Regular") return { color: "#F2B84B", label: "regular" };
+  const quality = normalizeQuality(entry.quality);
+  if (quality === "Mal") return { color: "#EF5350", label: "mal" };
+  if (quality === "Mais ou menos") return { color: "#F2B84B", label: "mais ou menos" };
+  if (quality === "Muito bem") return { color: "#2FBF71", label: "muito bem" };
   return { color: "#43C776", label: "bem" };
 }
 
@@ -113,7 +125,7 @@ function Sono() {
   const [log, setLog, loaded] = useStored<SleepLog>("sleepLog", {});
   const [bedtime, setBedtime] = useState("23:00");
   const [wake, setWake] = useState("06:30");
-  const [quality, setQuality] = useState<Quality>("Regular");
+  const [quality, setQuality] = useState<Quality>("Mais ou menos");
   const [saved, setSaved] = useState(false);
   const [deleteNotice, setDeleteNotice] = useState(false);
 
@@ -129,7 +141,7 @@ function Sono() {
     if (!current) return;
     setBedtime(current.bedtime);
     setWake(current.wake);
-    setQuality(current.quality);
+    setQuality(normalizeQuality(current.quality));
     setSaved(true);
   }, [loaded, log, today]);
 
@@ -217,9 +229,7 @@ function Sono() {
           </div>
         </div>
 
-        <p className="mt-2 text-center font-mono text-[9px] tracking-[0.08em] text-muted-foreground/70">FORMATO 24H</p>
-
-        <div className="mt-3 flex items-center justify-between gap-3 rounded-2xl border border-border bg-background/45 px-3.5 py-3">
+        <div className="mt-4 flex items-center justify-between gap-3 rounded-2xl border border-border bg-background/45 px-3.5 py-3">
           <div>
             <p className="text-[9px] font-semibold tracking-[0.1em] text-muted-foreground uppercase">Qualidade por duração</p>
             <p className="mt-1 text-sm font-bold" style={{ color: automaticQuality.color }}>{automaticQuality.label}</p>
@@ -232,7 +242,7 @@ function Sono() {
             <p className="text-[10px] font-semibold tracking-[0.1em] text-muted-foreground uppercase">Como você dormiu?</p>
             <span className="text-[9px] text-muted-foreground/70">sua percepção</span>
           </div>
-          <div className="mt-2 grid grid-cols-3 gap-2">
+          <div className="mt-2 grid grid-cols-4 gap-1.5">
             {qualities.map((item) => (
               <button
                 key={item.value}
@@ -241,7 +251,7 @@ function Sono() {
                   setQuality(item.value);
                   setSaved(false);
                 }}
-                className={`rounded-xl border px-3 py-2.5 text-xs font-semibold transition-all ${
+                className={`min-w-0 rounded-xl border px-1.5 py-2.5 text-[10px] font-semibold leading-tight transition-all ${
                   quality === item.value
                     ? "border-primary bg-primary text-primary-foreground"
                     : "border-border bg-secondary text-muted-foreground"
@@ -312,7 +322,7 @@ function Sono() {
                       </span>
                     </div>
                     <p className="mt-1 text-[11px] text-muted-foreground">
-                      {entry.bedtime} → {entry.wake} · {formatDuration(entry.minutes)} · <span style={{ color: signal.color }}>{entry.quality}</span>
+                      {entry.bedtime} → {entry.wake} · {formatDuration(entry.minutes)} · <span style={{ color: signal.color }}>{normalizeQuality(entry.quality)}</span>
                     </p>
                   </div>
                   <button
