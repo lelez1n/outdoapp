@@ -20,6 +20,11 @@ function sanitizeAccent(value: string | null | undefined) {
   return value && HEX.test(value) ? value.toUpperCase() : DEFAULT_ACCENT;
 }
 
+function normalizeMode(value: AppearanceMode | string): AppearanceMode {
+  if (value === "light" || value === "system") return value;
+  return "dark";
+}
+
 function hexToRgb(hex: string) {
   const safe = sanitizeAccent(hex).slice(1);
   return {
@@ -62,16 +67,18 @@ function safeAccent(hex: string, mode: "dark" | "light") {
   return { color, foreground: l > 0.43 ? "#080808" : "#FFFFFF" };
 }
 
-export function resolveAppearanceMode(mode: AppearanceMode): "dark" | "light" {
-  if (mode !== "system") return mode;
+export function resolveAppearanceMode(mode: AppearanceMode | string): "dark" | "light" {
+  const safeMode = normalizeMode(mode);
+  if (safeMode !== "system") return safeMode;
   if (typeof window === "undefined") return "dark";
   return window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
 }
 
-export function applyAppearance(mode: AppearanceMode, accent: string) {
+export function applyAppearance(mode: AppearanceMode | string, accent: string) {
   if (typeof document === "undefined") return;
 
-  const resolved = resolveAppearanceMode(mode);
+  const safeMode = normalizeMode(mode);
+  const resolved = resolveAppearanceMode(safeMode);
   const { color, foreground } = safeAccent(accent, resolved);
   const root = document.documentElement;
 
@@ -91,7 +98,7 @@ export function applyAppearance(mode: AppearanceMode, accent: string) {
 
   if (typeof window !== "undefined") {
     try {
-      localStorage.setItem("outdo:appearanceMode", JSON.stringify(mode));
+      localStorage.setItem("outdo:appearanceMode", JSON.stringify(safeMode));
       localStorage.setItem("outdo:accentColor", JSON.stringify(sanitizeAccent(accent)));
     } catch {
       // Preferência visual continua aplicada mesmo se o cache local estiver indisponível.
