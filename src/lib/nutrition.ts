@@ -110,8 +110,7 @@ function friendlyFoodDescription(food: TacoFoodSummary) {
 
   if (base === "arroz" || normalizedOriginal.startsWith("arroz")) {
     if (qualifierSource.includes("integral")) return `Arroz integral${prepSuffix}`;
-    if (qualifierSource.includes("tipo 1")) return `Arroz branco${prepSuffix}`;
-    if (qualifierSource.includes("tipo 2")) return `Arroz branco${prepSuffix} · alternativa`;
+    if (qualifierSource.includes("tipo 1") || qualifierSource.includes("tipo 2")) return `Arroz branco${prepSuffix}`;
     if (!qualifierSource.includes("carreteiro")) return `Arroz${prepSuffix}`;
   }
 
@@ -213,12 +212,21 @@ function foodSearchScore(food: TacoFoodSummary, rawQuery: string) {
 
 export async function searchTacoFoods(query: string, limit = 12) {
   const foods = await loadTacoFoods();
-  return foods
+  const ranked = foods
     .map((food) => ({ food, score: foodSearchScore(food, query) }))
     .filter((item) => item.score >= 0)
-    .sort((a, b) => b.score - a.score || a.food.description.localeCompare(b.food.description, "pt-BR"))
-    .slice(0, limit)
-    .map((item) => item.food);
+    .sort((a, b) => b.score - a.score || a.food.description.localeCompare(b.food.description, "pt-BR"));
+
+  const seen = new Set<string>();
+  const result: TacoFoodSummary[] = [];
+  for (const { food } of ranked) {
+    const key = normalizeFoodText(food.description);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.push(food);
+    if (result.length >= limit) break;
+  }
+  return result;
 }
 
 export function loadTacoFood(id: number) {
@@ -248,9 +256,16 @@ export function loadTacoVariants(id: number) {
       fetchJson(`${TACO_BASE}/foods/${id}/variants.json`)
         .then((data: any) => {
           const list = Array.isArray(data) ? data : data?.variants ?? data?.foods ?? data?.items ?? [];
-          return list
+          const summaries = list
             .map((item: any) => toSummary(item))
             .filter((item: TacoFoodSummary) => Number.isFinite(item.id) && item.description);
+          const seen = new Set<string>();
+          return summaries.filter((item: TacoFoodSummary) => {
+            const prep = preparationLabel(inferredPreparation(item) || item.preparation).toLowerCase();
+            if (seen.has(prep)) return false;
+            seen.add(prep);
+            return true;
+          });
         })
         .catch(() => []),
     );
