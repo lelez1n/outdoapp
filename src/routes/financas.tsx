@@ -1,16 +1,23 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import {
+  ArrowDown,
   ArrowRight,
+  ArrowUp,
   Bot,
+  Check,
   ChevronLeft,
   ChevronRight,
   CreditCard,
+  Eraser,
   LockKeyhole,
+  Pencil,
   Plus,
+  ReceiptText,
   Send,
   Trash2,
   TrendingDown,
+  X,
 } from "lucide-react";
 import { Screen } from "@/components/Screen";
 import { useAccessState } from "@/lib/access-guard";
@@ -27,7 +34,7 @@ export const Route = createFileRoute("/financas")({
       { property: "og:title", content: "Finanças — Outdo" },
       {
         property: "og:description",
-        content: "Controle gastos, receitas, formas de pagamento e saldo em um só lugar.",
+        content: "Controle gastos, receitas, contas e saldo em um só lugar.",
       },
     ],
   }),
@@ -43,7 +50,9 @@ type Tx = {
   description?: string;
   paymentMethod?: string;
   date: string;
-  source?: "chat" | "manual";
+  time?: string;
+  source?: "chat" | "manual" | "bill";
+  billId?: string;
 };
 
 type ChatMessage = {
@@ -59,6 +68,18 @@ type ParsedTransaction = {
   description: string;
   paymentMethod: string;
   date: string;
+  time: string;
+};
+
+type FinanceBill = {
+  id: string;
+  name: string;
+  amount: number;
+  valueType: "fixo" | "variavel";
+  dueDay: number;
+  paymentMethod: string;
+  paidMonths: string[];
+  order: number;
 };
 
 const CHIPS = [
@@ -222,6 +243,20 @@ function inferDate(text: string) {
   return todayKey();
 }
 
+function currentTime() {
+  return new Intl.DateTimeFormat("pt-BR", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).format(new Date());
+}
+
+function inferTime(text: string) {
+  const explicit = text.match(/\b([01]?\d|2[0-3]):([0-5]\d)\b/);
+  if (!explicit) return currentTime();
+  return `${String(Number(explicit[1])).padStart(2, "0")}:${explicit[2]}`;
+}
+
 function parseTransaction(text: string): ParsedTransaction | null {
   const kind = inferKind(text);
   const amount = extractAmount(text);
@@ -235,6 +270,7 @@ function parseTransaction(text: string): ParsedTransaction | null {
     description: inferDescription(text, category, kind),
     paymentMethod: kind === "gasto" ? inferPaymentMethod(text) : "—",
     date: inferDate(text),
+    time: inferTime(text),
   };
 }
 
@@ -255,53 +291,69 @@ function formatDate(date: string) {
   return date.split("-").reverse().join("/");
 }
 
-function WeeklyFlowChart({ txs }: { txs: Tx[] }) {
-  const weeks = useMemo(() => {
-    const buckets = [
-      { label: "1–7", start: 1, end: 7, income: 0, expense: 0 },
-      { label: "8–14", start: 8, end: 14, income: 0, expense: 0 },
-      { label: "15–21", start: 15, end: 21, income: 0, expense: 0 },
-      { label: "22–fim", start: 22, end: 31, income: 0, expense: 0 },
-    ];
+function monthKey(date: Date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
+}
 
-    txs.forEach((tx) => {
-      const day = Number(tx.date.slice(-2));
-      const bucket = buckets.find((item) => day >= item.start && day <= item.end);
-      if (!bucket) return;
-      if (tx.kind === "receita") bucket.income += tx.amount;
-      if (tx.kind === "gasto") bucket.expense += tx.amount;
-    });
+function transactionSortValue(tx: Tx) {
+  return `${tx.date} ${tx.time ?? "00:00"}`;
+}
 
-    return buckets;
-  }, [txs]);
-
-  const maxValue = Math.max(0, ...weeks.flatMap((week) => [week.income, week.expense]));
-  if (maxValue <= 0) {
-    return (
-      <div className="grid h-36 place-items-center rounded-xl border border-dashed border-border px-4 text-center text-xs text-muted-foreground">
-        O gráfico aparece conforme você registra entradas e gastos.
-      </div>
-    );
-  }
-
-  const height = (value: number) => value <= 0 ? 0 : Math.max(8, Math.round((value / maxValue) * 100));
+function CashDonut({ income, expense, available }: { income: number; expense: number; available: number }) {
+  const total = income + expense;
+  const incomePct = total > 0 ? (income / total) * 100 : 0;
+  const expensePct = total > 0 ? (expense / total) * 100 : 0;
 
   return (
-    <div className="rounded-xl border border-border bg-background/45 px-3 pb-3 pt-4">
-      <div className="grid h-36 grid-cols-4 items-end gap-3">
-        {weeks.map((week) => (
-          <div key={week.label} className="flex h-full flex-col justify-end">
-            <div className="flex h-[108px] items-end justify-center gap-1.5">
-              <div className="w-3 rounded-t-md bg-success/85 transition-[height]" style={{ height: `${height(week.income)}%` }} title={`Entradas ${currency(week.income)}`} />
-              <div className="w-3 rounded-t-md bg-destructive/85 transition-[height]" style={{ height: `${height(week.expense)}%` }} title={`Gastos ${currency(week.expense)}`} />
-            </div>
-            <p className="mt-2 text-center text-[9px] text-muted-foreground">{week.label}</p>
+    <div className="grid gap-4 sm:grid-cols-[170px_minmax(0,1fr)] sm:items-center">
+      <div className="relative mx-auto h-[168px] w-[168px]">
+        <svg viewBox="0 0 100 100" className="h-full w-full -rotate-90" role="img" aria-label="Comparação entre entradas e gastos do mês">
+          <circle cx="50" cy="50" r="40" fill="none" className="stroke-secondary" strokeWidth="10" />
+          {total > 0 ? (
+            <>
+              <circle
+                cx="50"
+                cy="50"
+                r="40"
+                fill="none"
+                pathLength="100"
+                className="stroke-success"
+                strokeWidth="10"
+                strokeLinecap="butt"
+                strokeDasharray={`${incomePct} ${100 - incomePct}`}
+              />
+              <circle
+                cx="50"
+                cy="50"
+                r="40"
+                fill="none"
+                pathLength="100"
+                className="stroke-destructive"
+                strokeWidth="10"
+                strokeLinecap="butt"
+                strokeDasharray={`${expensePct} ${100 - expensePct}`}
+                strokeDashoffset={-incomePct}
+              />
+            </>
+          ) : null}
+        </svg>
+        <div className="absolute inset-0 grid place-items-center text-center">
+          <div>
+            <p className="text-[9px] text-muted-foreground">Disponível</p>
+            <p className={`mt-1 text-base font-extrabold ${available >= 0 ? "text-foreground" : "text-destructive"}`}>{currency(available)}</p>
           </div>
-        ))}
+        </div>
       </div>
-      <div className="mt-2 flex items-center justify-center gap-4 border-t border-border pt-3 text-[9px] text-muted-foreground">
-        <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-success" /> Entradas</span>
-        <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-destructive" /> Gastos</span>
+
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-1">
+        <div className="rounded-xl border border-border bg-background/45 p-3">
+          <div className="flex items-center gap-2 text-[9px] text-muted-foreground"><span className="h-2 w-2 rounded-full bg-success" /> Entradas</div>
+          <p className="mt-1 text-sm font-bold text-success">{currency(income)}</p>
+        </div>
+        <div className="rounded-xl border border-border bg-background/45 p-3">
+          <div className="flex items-center gap-2 text-[9px] text-muted-foreground"><span className="h-2 w-2 rounded-full bg-destructive" /> Gastos</div>
+          <p className="mt-1 text-sm font-bold text-destructive">{currency(expense)}</p>
+        </div>
       </div>
     </div>
   );
@@ -312,30 +364,54 @@ function Financas() {
   const locked = access.ready && !access.finance_ai;
   const [txs, setTxs] = useStored<Tx[]>("finance", []);
   const [chat, setChat] = useStored<ChatMessage[]>("financeChat", []);
+  const [bills, setBills] = useStored<FinanceBill[]>("financeBills", []);
   const [ref, setRef] = useState(() => new Date());
   const [form, setForm] = useState<TxKind | null>(null);
   const [amount, setAmount] = useState("");
   const [category, setCategory] = useState("");
   const [paymentMethod, setPaymentMethod] = useState("Pix");
   const [input, setInput] = useState("");
+  const [editingTxId, setEditingTxId] = useState<string | null>(null);
+  const [editAmount, setEditAmount] = useState("");
+  const [editDescription, setEditDescription] = useState("");
+  const [editPaymentMethod, setEditPaymentMethod] = useState("Pix");
+  const [billFormOpen, setBillFormOpen] = useState(false);
+  const [editingBillId, setEditingBillId] = useState<string | null>(null);
+  const [billName, setBillName] = useState("");
+  const [billAmount, setBillAmount] = useState("");
+  const [billValueType, setBillValueType] = useState<FinanceBill["valueType"]>("fixo");
+  const [billDueDay, setBillDueDay] = useState("10");
+  const [billPaymentMethod, setBillPaymentMethod] = useState("Pix");
 
   const demoDate = (day: number) =>
     `${ref.getFullYear()}-${String(ref.getMonth() + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 
   const demoTxs: Tx[] = [
-    { id: "demo-1", kind: "receita", amount: 4200, category: "Salário", description: "Salário", paymentMethod: "—", date: demoDate(5) },
-    { id: "demo-2", kind: "gasto", amount: 629, category: "Moradia", description: "Aluguel", paymentMethod: "Pix", date: demoDate(7) },
-    { id: "demo-3", kind: "gasto", amount: 437, category: "Alimentação", description: "Mercado", paymentMethod: "Crédito", date: demoDate(11) },
-    { id: "demo-4", kind: "gasto", amount: 210, category: "Transporte", description: "Combustível", paymentMethod: "Débito", date: demoDate(15) },
-    { id: "demo-5", kind: "meta", amount: 500, category: "Reserva", description: "Reserva", paymentMethod: "—", date: demoDate(18) },
+    { id: "demo-1", kind: "receita", amount: 4200, category: "Salário", description: "Salário", paymentMethod: "—", date: demoDate(5), time: "08:15" },
+    { id: "demo-2", kind: "gasto", amount: 629, category: "Moradia", description: "Aluguel", paymentMethod: "Pix", date: demoDate(7), time: "09:42" },
+    { id: "demo-3", kind: "gasto", amount: 437, category: "Alimentação", description: "Mercado", paymentMethod: "Crédito", date: demoDate(11), time: "18:20" },
+    { id: "demo-4", kind: "gasto", amount: 210, category: "Transporte", description: "Combustível", paymentMethod: "Débito", date: demoDate(15), time: "14:10" },
+    { id: "demo-5", kind: "meta", amount: 500, category: "Reserva", description: "Reserva", paymentMethod: "—", date: demoDate(18), time: "10:00" },
+  ];
+
+  const demoBills: FinanceBill[] = [
+    { id: "bill-demo-1", name: "Internet", amount: 110, valueType: "fixo", dueDay: 20, paymentMethod: "Pix", paidMonths: [monthKey(ref)], order: 0 },
+    { id: "bill-demo-2", name: "Academia", amount: 180, valueType: "fixo", dueDay: 2, paymentMethod: "Pix", paidMonths: [], order: 1 },
+    { id: "bill-demo-3", name: "Fatura", amount: 720, valueType: "variavel", dueDay: 10, paymentMethod: "Pix", paidMonths: [monthKey(ref)], order: 2 },
   ];
 
   const sourceTxs = locked ? demoTxs : txs;
+  const sourceBills = locked ? demoBills : bills;
+  const currentMonthKey = monthKey(ref);
   const monthTxs = sourceTxs.filter((tx) => txMonthMatches(tx, ref));
   const { entrou, saiu, reservado, livre } = monthSummary(monthTxs);
   const saldoTotal = sourceTxs.reduce((total, tx) => total + (tx.kind === "receita" ? tx.amount : tx.kind === "gasto" ? -tx.amount : 0), 0);
-  const gastos = monthTxs.filter((tx) => tx.kind === "gasto");
-  const entradasEReservas = monthTxs.filter((tx) => tx.kind !== "gasto");
+  const gastos = monthTxs.filter((tx) => tx.kind === "gasto").sort((a, b) => transactionSortValue(b).localeCompare(transactionSortValue(a)));
+  const entradasEReservas = monthTxs.filter((tx) => tx.kind !== "gasto").sort((a, b) => transactionSortValue(b).localeCompare(transactionSortValue(a)));
+  const orderedBills = [...sourceBills].sort((a, b) => a.order - b.order);
+  const openBills = orderedBills.filter((bill) => !bill.paidMonths?.includes(currentMonthKey));
+  const totalBills = orderedBills.reduce((sum, bill) => sum + bill.amount, 0);
+  const openBillsValue = openBills.reduce((sum, bill) => sum + bill.amount, 0);
 
   const paymentBreakdown = useMemo(() => {
     const map = new Map<string, number>();
@@ -345,6 +421,18 @@ function Financas() {
     });
     return [...map.entries()].sort((a, b) => b[1] - a[1]);
   }, [gastos]);
+
+  const comparison = useMemo(() => {
+    return [2, 1, 0].map((offset) => {
+      const date = new Date(ref.getFullYear(), ref.getMonth() - offset, 1);
+      const summary = monthSummary(sourceTxs.filter((tx) => txMonthMatches(tx, date)));
+      return {
+        key: monthKey(date),
+        label: `${MONTHS[date.getMonth()].slice(0, 3)}/${String(date.getFullYear()).slice(-2)}`,
+        ...summary,
+      };
+    });
+  }, [ref, sourceTxs]);
 
   const appendChat = (messages: ChatMessage[]) => {
     setChat((current) => [...current, ...messages].slice(-80));
@@ -372,9 +460,8 @@ function Financas() {
     }
 
     if (/pix|credito|debito|dinheiro|forma.*pagamento/.test(normalized)) {
-      const ranking = paymentBreakdown;
-      return ranking.length
-        ? `Seus gastos por pagamento neste mês: ${ranking.slice(0, 3).map(([method, value]) => `${method} ${currency(value)}`).join(" · ")}.`
+      return paymentBreakdown.length
+        ? `Seus gastos por pagamento neste mês: ${paymentBreakdown.slice(0, 3).map(([method, value]) => `${method} ${currency(value)}`).join(" · ")}.`
         : "Ainda não há gastos registrados neste mês.";
     }
 
@@ -397,14 +484,13 @@ function Financas() {
         description: parsed.description,
         paymentMethod: parsed.paymentMethod,
         date: parsed.date,
+        time: parsed.time,
         source: "chat",
       };
 
       setTxs((current) => [...current, tx]);
       const sameMonth = txMonthMatches(tx, ref);
-      const nextFree = sameMonth
-        ? livre + (tx.kind === "receita" ? tx.amount : -tx.amount)
-        : livre;
+      const nextFree = sameMonth ? livre + (tx.kind === "receita" ? tx.amount : -tx.amount) : livre;
       const methodText = tx.kind === "gasto" ? ` · ${tx.paymentMethod || "Não informado"}` : "";
       const action = tx.kind === "receita" ? "Receita registrada" : tx.kind === "meta" ? "Valor reservado" : "Gasto registrado";
       const extra = sameMonth ? ` Saldo livre do mês: ${currency(nextFree)}.` : " A movimentação foi salva na data informada.";
@@ -434,6 +520,148 @@ function Financas() {
   const removeTx = (id: string) => {
     if (locked) return;
     setTxs((current) => current.filter((tx) => tx.id !== id));
+    if (editingTxId === id) setEditingTxId(null);
+  };
+
+  const beginEditTx = (tx: Tx) => {
+    setEditingTxId(tx.id);
+    setEditAmount(String(tx.amount).replace(".", ","));
+    setEditDescription(tx.description || tx.category);
+    setEditPaymentMethod(tx.paymentMethod || "Pix");
+  };
+
+  const saveEditTx = (tx: Tx) => {
+    const value = parseMoneyToken(editAmount);
+    if (!Number.isFinite(value) || value <= 0) return;
+    const description = editDescription.trim() || tx.description || tx.category;
+    setTxs((current) => current.map((item) => item.id === tx.id ? {
+      ...item,
+      amount: value,
+      description,
+      category: item.category === "Outros" ? description : item.category,
+      paymentMethod: item.kind === "gasto" ? editPaymentMethod : item.paymentMethod,
+    } : item));
+    setEditingTxId(null);
+  };
+
+  const resetBillForm = () => {
+    setEditingBillId(null);
+    setBillName("");
+    setBillAmount("");
+    setBillValueType("fixo");
+    setBillDueDay("10");
+    setBillPaymentMethod("Pix");
+  };
+
+  const openNewBill = () => {
+    resetBillForm();
+    setBillFormOpen(true);
+  };
+
+  const beginEditBill = (bill: FinanceBill) => {
+    setEditingBillId(bill.id);
+    setBillName(bill.name);
+    setBillAmount(String(bill.amount).replace(".", ","));
+    setBillValueType(bill.valueType);
+    setBillDueDay(String(bill.dueDay));
+    setBillPaymentMethod(bill.paymentMethod);
+    setBillFormOpen(true);
+  };
+
+  const saveBill = () => {
+    const value = parseMoneyToken(billAmount);
+    const dueDay = Math.min(31, Math.max(1, Number(billDueDay)));
+    if (!billName.trim() || !Number.isFinite(value) || value <= 0 || !Number.isFinite(dueDay)) return;
+
+    if (editingBillId) {
+      setBills((current) => current.map((bill) => bill.id === editingBillId ? {
+        ...bill,
+        name: billName.trim(),
+        amount: value,
+        valueType: billValueType,
+        dueDay,
+        paymentMethod: billPaymentMethod,
+      } : bill));
+      setTxs((current) => current.map((tx) => tx.billId === editingBillId && txMonthMatches(tx, ref) ? {
+        ...tx,
+        amount: value,
+        description: billName.trim(),
+        paymentMethod: billPaymentMethod,
+      } : tx));
+    } else {
+      setBills((current) => [...current, {
+        id: uid(),
+        name: billName.trim(),
+        amount: value,
+        valueType: billValueType,
+        dueDay,
+        paymentMethod: billPaymentMethod,
+        paidMonths: [],
+        order: current.length,
+      }]);
+    }
+
+    resetBillForm();
+    setBillFormOpen(false);
+  };
+
+  const toggleBillPaid = (bill: FinanceBill) => {
+    if (locked) return;
+    const paid = bill.paidMonths?.includes(currentMonthKey) ?? false;
+
+    setBills((current) => current.map((item) => item.id === bill.id ? {
+      ...item,
+      paidMonths: paid
+        ? (item.paidMonths ?? []).filter((key) => key !== currentMonthKey)
+        : [...(item.paidMonths ?? []), currentMonthKey],
+    } : item));
+
+    if (paid) {
+      setTxs((current) => current.filter((tx) => !(tx.billId === bill.id && txMonthMatches(tx, ref))));
+      return;
+    }
+
+    setTxs((current) => {
+      const alreadyExists = current.some((tx) => tx.billId === bill.id && txMonthMatches(tx, ref));
+      if (alreadyExists) return current;
+      const now = new Date();
+      const isCurrentMonth = now.getFullYear() === ref.getFullYear() && now.getMonth() === ref.getMonth();
+      const day = isCurrentMonth ? now.getDate() : Math.min(bill.dueDay, new Date(ref.getFullYear(), ref.getMonth() + 1, 0).getDate());
+      const date = `${ref.getFullYear()}-${String(ref.getMonth() + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+      return [...current, {
+        id: uid(),
+        kind: "gasto",
+        amount: bill.amount,
+        category: "Conta",
+        description: bill.name,
+        paymentMethod: bill.paymentMethod,
+        date,
+        time: currentTime(),
+        source: "bill",
+        billId: bill.id,
+      }];
+    });
+  };
+
+  const removeBill = (bill: FinanceBill) => {
+    if (locked) return;
+    setBills((current) => current.filter((item) => item.id !== bill.id));
+    setTxs((current) => current.filter((tx) => tx.billId !== bill.id));
+  };
+
+  const moveBill = (bill: FinanceBill, direction: -1 | 1) => {
+    if (locked) return;
+    const sorted = [...bills].sort((a, b) => a.order - b.order);
+    const index = sorted.findIndex((item) => item.id === bill.id);
+    const target = index + direction;
+    if (index < 0 || target < 0 || target >= sorted.length) return;
+    const other = sorted[target];
+    if (!other) return;
+    setBills((current) => current.map((item) => {
+      if (item.id === bill.id) return { ...item, order: other.order };
+      if (item.id === other.id) return { ...item, order: bill.order };
+      return item;
+    }));
   };
 
   return (
@@ -507,7 +735,14 @@ function Financas() {
             <p className="outdo-eyebrow">FINANCE / ASSISTANT</p>
             <h2 className="mt-1 font-display text-xl font-extrabold">Chat financeiro</h2>
           </div>
-          <span className="grid h-10 w-10 place-items-center rounded-xl bg-primary/10 text-primary"><Bot className="h-4 w-4" /></span>
+          <div className="flex items-center gap-2">
+            {!locked && chat.length ? (
+              <button type="button" aria-label="Limpar chat financeiro" title="Limpar chat" onClick={() => setChat([])} className="grid h-10 w-10 place-items-center rounded-xl border border-border bg-secondary text-muted-foreground hover:text-destructive">
+                <Eraser className="h-4 w-4" />
+              </button>
+            ) : null}
+            <span className="grid h-10 w-10 place-items-center rounded-xl bg-primary/10 text-primary"><Bot className="h-4 w-4" /></span>
+          </div>
         </div>
 
         <div className="gold-card mt-3 p-3.5">
@@ -553,9 +788,95 @@ function Financas() {
             <p className="outdo-eyebrow">MÊS</p>
             <h2 className="mt-1 font-display text-lg font-extrabold">Entradas x gastos</h2>
           </div>
-          <span className={`text-xs font-bold ${livre >= 0 ? "text-success" : "text-destructive"}`}>{currency(livre)}</span>
+          <span className={`text-xs font-bold ${livre >= 0 ? "text-success" : "text-destructive"}`}>{livre >= 0 ? "Positivo" : "Negativo"}</span>
         </div>
-        <div className="mt-4"><WeeklyFlowChart txs={monthTxs} /></div>
+        <div className="mt-4"><CashDonut income={entrou} expense={saiu} available={livre} /></div>
+      </section>
+
+      <section className="mt-6">
+        <div className="flex items-end justify-between gap-3">
+          <div>
+            <p className="outdo-eyebrow">CONTAS</p>
+            <h2 className="mt-1 font-display text-lg font-extrabold">Contas do mês</h2>
+          </div>
+          {!locked ? (
+            <button type="button" onClick={openNewBill} className="inline-flex items-center gap-1 rounded-xl bg-success px-3 py-2 text-[10px] font-bold text-black">
+              <Plus className="h-3.5 w-3.5" /> Nova conta
+            </button>
+          ) : null}
+        </div>
+
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          <div className="card-surface p-3">
+            <p className="text-[9px] text-muted-foreground">Total do mês</p>
+            <p className="mt-1 text-sm font-bold">{currency(totalBills)}</p>
+          </div>
+          <div className="card-surface p-3">
+            <p className="text-[9px] text-muted-foreground">Em aberto · {openBills.length} {openBills.length === 1 ? "conta" : "contas"}</p>
+            <p className="mt-1 text-sm font-bold text-destructive">{currency(openBillsValue)}</p>
+          </div>
+        </div>
+
+        {billFormOpen && !locked ? (
+          <div className="card-surface mt-3 space-y-3 p-4">
+            <div className="flex items-center justify-between">
+              <p className="text-sm font-bold">{editingBillId ? "Editar conta" : "Nova conta"}</p>
+              <button type="button" aria-label="Fechar" onClick={() => { resetBillForm(); setBillFormOpen(false); }} className="grid h-8 w-8 place-items-center rounded-lg text-muted-foreground"><X className="h-4 w-4" /></button>
+            </div>
+            <input value={billName} onChange={(event) => setBillName(event.target.value)} placeholder="Nome da conta" className="w-full rounded-xl bg-input px-4 py-3 text-sm outline-none" />
+            <input value={billAmount} onChange={(event) => setBillAmount(event.target.value)} inputMode="decimal" placeholder="Valor (R$)" className="w-full rounded-xl bg-input px-4 py-3 text-sm outline-none" />
+            <div className="grid grid-cols-2 gap-2">
+              {(["fixo", "variavel"] as const).map((type) => (
+                <button key={type} type="button" onClick={() => setBillValueType(type)} className={`rounded-xl border py-2.5 text-[10px] font-semibold ${billValueType === type ? "border-primary bg-primary/10 text-primary" : "border-border bg-secondary text-muted-foreground"}`}>
+                  {type === "fixo" ? "Valor fixo" : "Valor variável"}
+                </button>
+              ))}
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <input value={billDueDay} onChange={(event) => setBillDueDay(event.target.value)} inputMode="numeric" placeholder="Dia vencimento" className="w-full rounded-xl bg-input px-4 py-3 text-sm outline-none" />
+              <select value={billPaymentMethod} onChange={(event) => setBillPaymentMethod(event.target.value)} className="w-full rounded-xl bg-input px-3 py-3 text-sm text-foreground outline-none">
+                {PAYMENT_METHODS.filter((method) => method !== "Não informado").map((method) => <option key={method} value={method}>{method}</option>)}
+              </select>
+            </div>
+            <button type="button" onClick={saveBill} className="outdo-primary-button w-full rounded-xl py-3 text-sm">Salvar conta</button>
+          </div>
+        ) : null}
+
+        {orderedBills.length ? (
+          <ul className="card-surface mt-3 overflow-hidden">
+            {orderedBills.map((bill, index) => {
+              const paid = bill.paidMonths?.includes(currentMonthKey) ?? false;
+              return (
+                <li key={bill.id} className={`grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-3 py-3 ${index ? "border-t border-border" : ""}`}>
+                  <button type="button" disabled={locked} aria-label={paid ? `Marcar ${bill.name} como pendente` : `Marcar ${bill.name} como paga`} onClick={() => toggleBillPaid(bill)} className={`grid h-8 w-8 shrink-0 place-items-center rounded-full border ${paid ? "border-success bg-success text-black" : "border-border text-muted-foreground"}`}>
+                    {paid ? <Check className="h-4 w-4" /> : null}
+                  </button>
+                  <div className="min-w-0">
+                    <p className={`truncate text-sm font-semibold ${paid ? "text-muted-foreground line-through" : ""}`}>{bill.name}</p>
+                    <p className="mt-0.5 truncate text-[9px] text-muted-foreground">Vence dia {bill.dueDay} · {bill.paymentMethod} · {bill.valueType === "fixo" ? "Fixo" : "Variável"}</p>
+                  </div>
+                  <div className="flex items-center gap-0.5">
+                    <span className="mr-1 whitespace-nowrap text-xs font-bold">{currency(bill.amount)}</span>
+                    {!locked ? (
+                      <>
+                        <button type="button" aria-label="Mover conta para cima" onClick={() => moveBill(bill, -1)} disabled={index === 0} className="grid h-7 w-7 place-items-center rounded-md text-muted-foreground disabled:opacity-25"><ArrowUp className="h-3 w-3" /></button>
+                        <button type="button" aria-label="Mover conta para baixo" onClick={() => moveBill(bill, 1)} disabled={index === orderedBills.length - 1} className="grid h-7 w-7 place-items-center rounded-md text-muted-foreground disabled:opacity-25"><ArrowDown className="h-3 w-3" /></button>
+                        <button type="button" aria-label={`Editar ${bill.name}`} onClick={() => beginEditBill(bill)} className="grid h-7 w-7 place-items-center rounded-md text-muted-foreground hover:bg-secondary"><Pencil className="h-3 w-3" /></button>
+                        <button type="button" aria-label={`Excluir ${bill.name}`} onClick={() => removeBill(bill)} className="grid h-7 w-7 place-items-center rounded-md text-muted-foreground hover:bg-secondary hover:text-destructive"><Trash2 className="h-3 w-3" /></button>
+                      </>
+                    ) : null}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          <div className="card-surface mt-3 grid place-items-center px-4 py-8 text-center">
+            <ReceiptText className="h-5 w-5 text-primary" />
+            <p className="mt-2 text-sm font-semibold">Nenhuma conta cadastrada.</p>
+            <p className="mt-1 text-xs text-muted-foreground">Cadastre internet, academia, fatura e outras contas que se repetem.</p>
+          </div>
+        )}
       </section>
 
       <section className="mt-6">
@@ -588,20 +909,38 @@ function Financas() {
             </div>
           ) : (
             <ul>
-              {[...gastos].reverse().map((tx, index) => (
-                <li key={tx.id} className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 ${index ? "border-t border-border" : ""}`}>
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold">{tx.description || tx.category}</p>
-                    <p className="mt-0.5 truncate text-[10px] text-muted-foreground">{formatDate(tx.date)} · {tx.paymentMethod || "Não informado"}</p>
+              {gastos.map((tx, index) => (
+                <li key={tx.id} className={index ? "border-t border-border" : ""}>
+                  <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-3">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold">{tx.description || tx.category}</p>
+                      <p className="mt-0.5 truncate text-[10px] text-muted-foreground">{formatDate(tx.date)}{tx.time ? ` · ${tx.time}` : ""} · {tx.paymentMethod || "Não informado"}</p>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <span className="shrink-0 text-sm font-bold">{currency(tx.amount)}</span>
+                      {!locked ? (
+                        <>
+                          <button type="button" aria-label={`Editar ${tx.description || tx.category}`} onClick={() => beginEditTx(tx)} className="grid h-8 w-8 place-items-center rounded-lg text-muted-foreground hover:bg-secondary hover:text-foreground"><Pencil className="h-3.5 w-3.5" /></button>
+                          <button type="button" aria-label={`Excluir ${tx.description || tx.category}`} onClick={() => removeTx(tx.id)} className="grid h-8 w-8 place-items-center rounded-lg text-muted-foreground hover:bg-secondary hover:text-destructive"><Trash2 className="h-3.5 w-3.5" /></button>
+                        </>
+                      ) : null}
+                    </div>
                   </div>
-                  <div className="flex items-center gap-1.5">
-                    <span className="shrink-0 text-sm font-bold">{currency(tx.amount)}</span>
-                    {!locked ? (
-                      <button type="button" aria-label={`Excluir ${tx.description || tx.category}`} onClick={() => removeTx(tx.id)} className="grid h-8 w-8 place-items-center rounded-lg text-muted-foreground hover:bg-secondary hover:text-destructive">
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    ) : null}
-                  </div>
+                  {editingTxId === tx.id ? (
+                    <div className="border-t border-border bg-background/35 p-3">
+                      <div className="grid grid-cols-2 gap-2">
+                        <input value={editAmount} onChange={(event) => setEditAmount(event.target.value)} inputMode="decimal" placeholder="Valor" className="rounded-xl bg-input px-3 py-2.5 text-sm outline-none" />
+                        <select value={editPaymentMethod} onChange={(event) => setEditPaymentMethod(event.target.value)} className="rounded-xl bg-input px-3 py-2.5 text-sm text-foreground outline-none">
+                          {PAYMENT_METHODS.map((method) => <option key={method} value={method}>{method}</option>)}
+                        </select>
+                      </div>
+                      <input value={editDescription} onChange={(event) => setEditDescription(event.target.value)} placeholder="Descrição" className="mt-2 w-full rounded-xl bg-input px-3 py-2.5 text-sm outline-none" />
+                      <div className="mt-2 grid grid-cols-2 gap-2">
+                        <button type="button" onClick={() => setEditingTxId(null)} className="rounded-xl border border-border py-2.5 text-xs font-semibold text-muted-foreground">Cancelar</button>
+                        <button type="button" onClick={() => saveEditTx(tx)} className="rounded-xl bg-primary py-2.5 text-xs font-bold text-primary-foreground">Salvar</button>
+                      </div>
+                    </div>
+                  ) : null}
                 </li>
               ))}
             </ul>
@@ -628,6 +967,7 @@ function Financas() {
                 description: category.trim() || (form === "receita" ? "Receita" : form === "meta" ? "Reserva" : "Gasto"),
                 paymentMethod: form === "gasto" ? paymentMethod : "—",
                 date: todayKey(),
+                time: currentTime(),
                 source: "manual",
               }]);
               setAmount("");
@@ -665,25 +1005,62 @@ function Financas() {
             <span className="text-xs font-bold text-success">{currency(entrou)}</span>
           </div>
           <ul className="card-surface mt-3 overflow-hidden">
-            {[...entradasEReservas].reverse().map((tx, index) => (
-              <li key={tx.id} className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 ${index ? "border-t border-border" : ""}`}>
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold">{tx.description || tx.category}</p>
-                  <p className="mt-0.5 text-[10px] text-muted-foreground">{formatDate(tx.date)} · {tx.kind === "receita" ? "Entrada" : "Reserva"}</p>
+            {entradasEReservas.map((tx, index) => (
+              <li key={tx.id} className={index ? "border-t border-border" : ""}>
+                <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-3">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold">{tx.description || tx.category}</p>
+                    <p className="mt-0.5 text-[10px] text-muted-foreground">{formatDate(tx.date)}{tx.time ? ` · ${tx.time}` : ""} · {tx.kind === "receita" ? "Entrada" : "Reserva"}</p>
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <span className={`shrink-0 text-sm font-bold ${tx.kind === "receita" ? "text-success" : "text-warning"}`}>{tx.kind === "receita" ? "+" : "−"} {currency(tx.amount)}</span>
+                    {!locked ? (
+                      <>
+                        <button type="button" aria-label={`Editar ${tx.description || tx.category}`} onClick={() => beginEditTx(tx)} className="grid h-8 w-8 place-items-center rounded-lg text-muted-foreground hover:bg-secondary hover:text-foreground"><Pencil className="h-3.5 w-3.5" /></button>
+                        <button type="button" aria-label={`Excluir ${tx.description || tx.category}`} onClick={() => removeTx(tx.id)} className="grid h-8 w-8 place-items-center rounded-lg text-muted-foreground hover:bg-secondary hover:text-destructive"><Trash2 className="h-3.5 w-3.5" /></button>
+                      </>
+                    ) : null}
+                  </div>
                 </div>
-                <div className="flex items-center gap-1.5">
-                  <span className={`shrink-0 text-sm font-bold ${tx.kind === "receita" ? "text-success" : "text-warning"}`}>{tx.kind === "receita" ? "+" : "−"} {currency(tx.amount)}</span>
-                  {!locked ? (
-                    <button type="button" aria-label={`Excluir ${tx.description || tx.category}`} onClick={() => removeTx(tx.id)} className="grid h-8 w-8 place-items-center rounded-lg text-muted-foreground hover:bg-secondary hover:text-destructive">
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  ) : null}
-                </div>
+                {editingTxId === tx.id ? (
+                  <div className="border-t border-border bg-background/35 p-3">
+                    <div className="grid grid-cols-1 gap-2">
+                      <input value={editAmount} onChange={(event) => setEditAmount(event.target.value)} inputMode="decimal" placeholder="Valor" className="rounded-xl bg-input px-3 py-2.5 text-sm outline-none" />
+                      <input value={editDescription} onChange={(event) => setEditDescription(event.target.value)} placeholder="Descrição" className="rounded-xl bg-input px-3 py-2.5 text-sm outline-none" />
+                    </div>
+                    <div className="mt-2 grid grid-cols-2 gap-2">
+                      <button type="button" onClick={() => setEditingTxId(null)} className="rounded-xl border border-border py-2.5 text-xs font-semibold text-muted-foreground">Cancelar</button>
+                      <button type="button" onClick={() => saveEditTx(tx)} className="rounded-xl bg-primary py-2.5 text-xs font-bold text-primary-foreground">Salvar</button>
+                    </div>
+                  </div>
+                ) : null}
               </li>
             ))}
           </ul>
         </section>
       ) : null}
+
+      <section className="mt-6">
+        <div className="flex items-end justify-between gap-3">
+          <div>
+            <p className="outdo-eyebrow">COMPARAR</p>
+            <h2 className="mt-1 font-display text-lg font-extrabold">Últimos meses</h2>
+          </div>
+          <span className="text-[10px] text-muted-foreground">3 meses</span>
+        </div>
+        <div className="card-surface mt-3 overflow-hidden">
+          {comparison.map((item, index) => (
+            <div key={item.key} className={`grid grid-cols-[auto_1fr] gap-3 px-4 py-3 ${index ? "border-t border-border" : ""}`}>
+              <div className="w-12 text-xs font-bold">{item.label}</div>
+              <div className="grid grid-cols-3 gap-2 text-right">
+                <div><p className="text-[8px] text-muted-foreground">Entradas</p><p className="mt-0.5 text-[10px] font-bold text-success">{currency(item.entrou)}</p></div>
+                <div><p className="text-[8px] text-muted-foreground">Gastos</p><p className="mt-0.5 text-[10px] font-bold text-destructive">{currency(item.saiu)}</p></div>
+                <div><p className="text-[8px] text-muted-foreground">Livre</p><p className={`mt-0.5 text-[10px] font-bold ${item.livre >= 0 ? "text-success" : "text-destructive"}`}>{currency(item.livre)}</p></div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
 
       {locked ? (
         <section className="gold-card mt-7 p-5">
@@ -691,7 +1068,7 @@ function Financas() {
             <span className="outdo-glyph-box h-11 w-11 shrink-0 text-primary"><LockKeyhole className="h-5 w-5" /></span>
             <div>
               <p className="font-display text-lg font-extrabold">Libere Controle + IA Financeira</p>
-              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">Registre seus gastos conversando, veja a forma de pagamento, acompanhe o gráfico e receba análises do seu mês.</p>
+              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">Registre seus gastos conversando, acompanhe contas, formas de pagamento e a evolução do seu dinheiro.</p>
             </div>
           </div>
           <a href={FINANCE_UPGRADE_URL} className="outdo-primary-button mt-4 flex w-full items-center justify-between rounded-2xl px-4 py-3.5 text-sm">
