@@ -222,8 +222,6 @@ function RootComponent() {
     void validate(true, true);
 
     const { data: listener } = supabase.auth.onAuthStateChange((event) => {
-      // getAccessState() above already validates the restored session on cold start.
-      // Ignoring INITIAL_SESSION avoids a duplicate network round-trip while the app opens.
       if (event === "INITIAL_SESSION") return;
       setBootShield(true);
       setFreshAccessChecked(false);
@@ -244,8 +242,6 @@ function RootComponent() {
       setFreshAccessChecked(false);
     };
     const onPageShow = (event: PageTransitionEvent) => {
-      // Normal first-page paint is already being validated above. Only BFCache restores
-      // need the synchronous shield + forced fresh check.
       if (!event.persisted) return;
       setBootShield(true);
       setFreshAccessChecked(false);
