@@ -250,7 +250,7 @@ export function DietTab() {
           </button>
         </div>
         <p className="mt-2 text-[9px] leading-relaxed text-muted-foreground">
-          Montar prato usa uma base nutricional brasileira e não consome créditos de IA.
+          Fonte dos macros: TACO (NEPA/Unicamp), base brasileira de composição de alimentos.
         </p>
       </section>
 
