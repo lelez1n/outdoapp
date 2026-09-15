@@ -77,6 +77,26 @@
   --input: oklch(0.94 0.008 85);
 }
 
+.theme-black {
+  --background: #000000;
+  --foreground: #f7f7f5;
+  --card: #090909;
+  --card-foreground: #f7f7f5;
+  --popover: #0a0a0a;
+  --popover-foreground: #f7f7f5;
+  --primary: #d4af37;
+  --primary-foreground: #080808;
+  --secondary: #111111;
+  --secondary-foreground: #f7f7f5;
+  --muted: #101010;
+  --muted-foreground: #9b9b96;
+  --accent: #d4af37;
+  --accent-foreground: #080808;
+  --border: #252525;
+  --input: #121212;
+  --ring: #d4af37;
+}
+
 .theme-gold {
   --background: oklch(0.075 0.014 80);
   --foreground: oklch(0.985 0 0);
@@ -111,6 +131,12 @@
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
     transition: color 90ms ease, background-color 90ms ease;
+  }
+
+  .theme-black body {
+    background:
+      radial-gradient(circle at 50% -8rem, rgba(212, 175, 55, 0.055), transparent 23rem),
+      #000000;
   }
 
   button, a, input, textarea, select { -webkit-tap-highlight-color: transparent; }
