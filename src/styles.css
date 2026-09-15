@@ -79,21 +79,21 @@
 
 .theme-black {
   --background: #000000;
-  --foreground: #f7f7f5;
-  --card: #090909;
-  --card-foreground: #f7f7f5;
-  --popover: #0a0a0a;
-  --popover-foreground: #f7f7f5;
+  --foreground: #fffefa;
+  --card: #080704;
+  --card-foreground: #fffefa;
+  --popover: #0b0a06;
+  --popover-foreground: #fffefa;
   --primary: #d4af37;
-  --primary-foreground: #080808;
-  --secondary: #111111;
-  --secondary-foreground: #f7f7f5;
-  --muted: #101010;
-  --muted-foreground: #9b9b96;
+  --primary-foreground: #080704;
+  --secondary: #121008;
+  --secondary-foreground: #fffefa;
+  --muted: #100f0a;
+  --muted-foreground: #aaa497;
   --accent: #d4af37;
-  --accent-foreground: #080808;
-  --border: #252525;
-  --input: #121212;
+  --accent-foreground: #080704;
+  --border: #302815;
+  --input: #100e08;
   --ring: #d4af37;
 }
 
@@ -135,8 +135,11 @@
 
   .theme-black body {
     background:
-      radial-gradient(circle at 50% -8rem, rgba(212, 175, 55, 0.055), transparent 23rem),
+      radial-gradient(circle at 50% -7rem, rgba(212, 175, 55, 0.16), transparent 22rem),
+      linear-gradient(rgba(212, 175, 55, 0.022) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(212, 175, 55, 0.022) 1px, transparent 1px),
       #000000;
+    background-size: auto, 32px 32px, 32px 32px, auto;
   }
 
   button, a, input, textarea, select { -webkit-tap-highlight-color: transparent; }
