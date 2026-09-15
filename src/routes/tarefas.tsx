@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
-import { Archive, CalendarDays, Pencil, Plus, Trash2, X } from "lucide-react";
+import { Archive, CalendarDays, Check, Pencil, Plus, Trash2, X } from "lucide-react";
 import { EmptyState, Screen, ScreenHeader, Segmented } from "@/components/Screen";
 import { OutdoGlyph } from "@/components/OutdoBrand";
 import { todayKey, uid, useStored } from "@/lib/store";
@@ -118,8 +118,17 @@ function Tarefas() {
           {visible.map((task, index) => (
             <li key={task.id} className={`card-surface grid grid-cols-[auto_auto_minmax(0,1fr)_auto] items-center gap-3 px-3.5 py-3 transition-colors duration-100 ${task.done ? "border-primary/25 bg-primary/[0.035]" : ""}`}>
               <span className="font-mono text-[8px] text-muted-foreground/65">{String(index + 1).padStart(2, "0")}</span>
-              <button type="button" aria-label={`Concluir ${task.title}`} onClick={() => setTasks((prev) => prev.map((item) => item.id === task.id ? { ...item, done: !item.done } : item))} className={`grid h-8 w-8 shrink-0 place-items-center rounded-[2px_9px_9px_9px] border transition-all duration-100 ${task.done ? "border-primary bg-primary text-primary-foreground" : "border-border bg-secondary text-primary"}`}>
-                {task.done ? "✓" : <OutdoGlyph name="task" className="h-3.5 w-3.5" />}
+              <button
+                type="button"
+                aria-label={`${task.done ? "Reabrir" : "Concluir"} ${task.title}`}
+                onClick={() => setTasks((prev) => prev.map((item) => item.id === task.id ? { ...item, done: !item.done } : item))}
+                className={`grid h-8 w-8 shrink-0 place-items-center rounded-[10px] border transition-all duration-100 active:scale-90 ${
+                  task.done
+                    ? "border-primary/70 bg-primary text-primary-foreground ring-2 ring-primary/15"
+                    : "border-border/80 bg-secondary/75 text-primary hover:border-primary/35 hover:bg-primary/5"
+                }`}
+              >
+                {task.done ? <Check className="h-4 w-4" strokeWidth={3.2} /> : <OutdoGlyph name="task" className="h-3.5 w-3.5" />}
               </button>
               <div className="min-w-0">
                 <p className={`truncate text-sm ${task.done ? "line-through text-muted-foreground" : "font-semibold"}`}>{task.title}</p>
