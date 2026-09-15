@@ -1,6 +1,6 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Camera, Check, LoaderCircle, Plus, Search, Trash2, Utensils, X } from "lucide-react";
-import { WEEKDAYS, uid, useStored } from "@/lib/store";
+import { WEEKDAYS, addDays, startOfWeek, todayKey, uid, useStored } from "@/lib/store";
 import {
   loadTacoFood,
   loadTacoVariants,
@@ -13,7 +13,15 @@ import {
   type TacoFoodSummary,
 } from "@/lib/nutrition";
 
-type Meal = { id: string; day: number; name: string; protein: number; carbs: number; fat: number };
+type Meal = {
+  id: string;
+  day?: number;
+  date?: string;
+  name: string;
+  protein: number;
+  carbs: number;
+  fat: number;
+};
 type PlateItem = {
   id: string;
   foodId: number;
@@ -29,8 +37,12 @@ function round1(value: number) {
   return Math.round(value * 10) / 10;
 }
 
+function shortDate(date: Date) {
+  return `${String(date.getDate()).padStart(2, "0")}/${String(date.getMonth() + 1).padStart(2, "0")}`;
+}
+
 export function DietTab() {
-  const [meals, setMeals] = useStored<Meal[]>("meals", []);
+  const [meals, setMeals, mealsLoaded] = useStored<Meal[]>("meals", []);
   const [day, setDay] = useState(() => (new Date().getDay() + 6) % 7);
   const [builderOpen, setBuilderOpen] = useState(false);
   const [body, setBody] = useStored<BodyProfile>("body", { sex: "m", age: 25, height: 170, weight: 70, level: "1.55" });
@@ -46,7 +58,19 @@ export function DietTab() {
   const [calculated, setCalculated] = useState(false);
   const [registered, setRegistered] = useState(false);
 
-  const dayMeals = meals.filter((meal) => meal.day === day);
+  const weekStart = startOfWeek();
+  const selectedDate = addDays(weekStart, day);
+  const selectedDateKey = todayKey(selectedDate);
+
+  useEffect(() => {
+    if (!mealsLoaded || !meals.some((meal) => !meal.date && typeof meal.day === "number")) return;
+    setMeals((current) => current.map((meal) => {
+      if (meal.date || typeof meal.day !== "number") return meal;
+      return { ...meal, date: todayKey(addDays(weekStart, meal.day)) };
+    }));
+  }, [mealsLoaded, meals, setMeals]);
+
+  const dayMeals = meals.filter((meal) => meal.date === selectedDateKey || (!meal.date && meal.day === day));
   const totals = dayMeals.reduce(
     (acc, meal) => ({ protein: acc.protein + meal.protein, carbs: acc.carbs + meal.carbs, fat: acc.fat + meal.fat }),
     { protein: 0, carbs: 0, fat: 0 },
@@ -78,7 +102,7 @@ export function DietTab() {
     setVariants([]);
     setRegistered(false);
     try {
-      const found = await searchTacoFoods(query.trim(), 14);
+      const found = await searchTacoFoods(query.trim(), 12);
       setResults(found);
       if (!found.length) {
         setSearchError("Não encontrei esse alimento com segurança. Tente outro nome ou uma descrição mais específica.");
@@ -98,10 +122,15 @@ export function DietTab() {
     try {
       const [detail, related] = await Promise.all([loadTacoFood(food.id), loadTacoVariants(food.id)]);
       setSelected(detail);
-      const unique = new Map<number, TacoFoodSummary>();
-      unique.set(detail.id, detail);
-      related.forEach((item) => unique.set(item.id, item));
-      setVariants([...unique.values()]);
+      const all = [detail, ...related];
+      const seenPrep = new Set<string>();
+      const clean = all.filter((item) => {
+        const prep = preparationLabel(item.preparation).toLowerCase();
+        if (seenPrep.has(prep)) return false;
+        seenPrep.add(prep);
+        return true;
+      });
+      setVariants(clean);
       setResults([]);
       setQuery(detail.base_name || query || detail.description.split(",")[0] || detail.description);
     } catch {
@@ -137,7 +166,7 @@ export function DietTab() {
       {
         id: uid(),
         foodId: selected.id,
-        name: selected.base_name || selected.description.split(",")[0] || selected.description,
+        name: selected.description || selected.base_name || "Alimento",
         preparation: preparationLabel(selected.preparation),
         grams: amount,
         nutrition,
@@ -161,6 +190,7 @@ export function DietTab() {
       {
         id: uid(),
         day,
+        date: selectedDateKey,
         name: names.length <= 3 ? names.join(" + ") : `Prato com ${names.length} alimentos`,
         protein: round1(plateTotals.protein),
         carbs: round1(plateTotals.carbs),
@@ -178,23 +208,27 @@ export function DietTab() {
   return (
     <>
       <div className="no-scrollbar mt-5 flex gap-1 overflow-x-auto">
-        {WEEKDAYS.map((weekday, index) => (
-          <button
-            key={weekday}
-            type="button"
-            onClick={() => setDay(index)}
-            className={`min-w-[54px] flex-1 rounded-xl px-3 py-2 text-[10px] font-semibold ${day === index ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}
-          >
-            {weekday}
-          </button>
-        ))}
+        {WEEKDAYS.map((weekday, index) => {
+          const date = addDays(weekStart, index);
+          return (
+            <button
+              key={weekday}
+              type="button"
+              onClick={() => setDay(index)}
+              className={`min-w-[58px] flex-1 rounded-xl px-2.5 py-2 text-[10px] font-semibold ${day === index ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}
+            >
+              <span className="block">{weekday}</span>
+              <span className="mt-0.5 block text-[8px] opacity-70">{shortDate(date)}</span>
+            </button>
+          );
+        })}
       </div>
 
       <section className="gold-card mt-5 p-4">
         <div className="flex items-center justify-between gap-3">
           <div>
             <p className="text-[10px] text-muted-foreground">Dia</p>
-            <h2 className="mt-1 font-display text-xl font-extrabold">{WEEKDAYS[day]}</h2>
+            <h2 className="mt-1 font-display text-xl font-extrabold">{WEEKDAYS[day]} · {shortDate(selectedDate)}</h2>
           </div>
           <Utensils className="h-5 w-5 text-primary" />
         </div>
@@ -434,7 +468,7 @@ export function DietTab() {
 
           {registered ? (
             <div className="mt-3 flex items-center gap-2 rounded-xl border border-success/25 bg-success/[0.07] px-3 py-3 text-xs font-semibold text-success">
-              <Check className="h-4 w-4" /> Refeição registrada.
+              <Check className="h-4 w-4" /> Refeição registrada em {shortDate(selectedDate)}.
             </div>
           ) : null}
 
