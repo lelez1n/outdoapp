@@ -32,6 +32,7 @@ export function useStored<T>(key: string, initial: T) {
   const [loaded, setLoaded] = useState(false);
   const userIdRef = useRef<string | null>(null);
   const changedSinceLoadStartedRef = useRef(false);
+  const pendingWriteRef = useRef<T | undefined>(undefined);
 
   useEffect(() => {
     let cancelled = false;
@@ -90,8 +91,15 @@ export function useStored<T>(key: string, initial: T) {
         } catch {
           /* cache is best effort */
         }
-        enqueueUserKvWrite(userId, key, legacyValue);
+        if (!changedSinceLoadStartedRef.current) enqueueUserKvWrite(userId, key, legacyValue);
         try { localStorage.removeItem(legacyKey); } catch { /* ignore */ }
+      }
+
+      const pending = pendingWriteRef.current;
+      if (pending !== undefined) {
+        pendingWriteRef.current = undefined;
+        try { localStorage.setItem(localKey, JSON.stringify(pending)); } catch { /* cache is best effort */ }
+        enqueueUserKvWrite(userId, key, pending);
       }
 
       if (!cancelled) setLoaded(true);
@@ -115,6 +123,8 @@ export function useStored<T>(key: string, initial: T) {
             /* cache is best effort */
           }
           enqueueUserKvWrite(userId, key, resolved);
+        } else {
+          pendingWriteRef.current = resolved;
         }
 
         return resolved;
