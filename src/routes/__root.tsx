@@ -8,7 +8,7 @@ import {
   HeadContent,
   Scripts,
 } from "@tanstack/react-router";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
@@ -98,6 +98,7 @@ function RootComponent() {
   const router = useRouter();
   const pathname = useLocation({ select: (location) => location.pathname });
   const access = useAccessState();
+  const [freshAccessChecked, setFreshAccessChecked] = useState(false);
 
   useEffect(() => { enforceOfficialDomain(); }, []);
 
@@ -125,42 +126,59 @@ function RootComponent() {
     let validating = false;
     let lastValidation = 0;
 
-    const validate = async (force = false) => {
+    const validate = async (force = false, markFresh = false) => {
       const now = Date.now();
       if (cancelled || validating || (!force && now - lastValidation < 15_000)) return;
       validating = true;
       try {
         await getAccessState();
         lastValidation = Date.now();
+        if (!cancelled && markFresh) setFreshAccessChecked(true);
       } finally {
         validating = false;
       }
     };
 
-    void validate(true);
+    setFreshAccessChecked(false);
+    void validate(true, true);
 
     const { data: listener } = supabase.auth.onAuthStateChange(() => {
-      window.setTimeout(() => { void validate(true); }, 0);
+      setFreshAccessChecked(false);
+      window.setTimeout(() => { void validate(true, true); }, 0);
     });
 
     const revalidateIfNeeded = () => { void validate(false); };
     const onVisibility = () => {
       if (document.visibilityState === "visible") revalidateIfNeeded();
     };
+    const onPageHide = () => {
+      // When browsers keep this document in the back-forward cache, keep the
+      // protected UI closed. A fresh entitlement check reopens it on restore.
+      setFreshAccessChecked(false);
+    };
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (!event.persisted) return;
+      setFreshAccessChecked(false);
+      void validate(true, true);
+    };
 
     window.addEventListener("focus", revalidateIfNeeded);
+    window.addEventListener("pagehide", onPageHide);
+    window.addEventListener("pageshow", onPageShow);
     document.addEventListener("visibilitychange", onVisibility);
 
     return () => {
       cancelled = true;
       listener.subscription.unsubscribe();
       window.removeEventListener("focus", revalidateIfNeeded);
+      window.removeEventListener("pagehide", onPageHide);
+      window.removeEventListener("pageshow", onPageShow);
       document.removeEventListener("visibilitychange", onVisibility);
     };
   }, []);
 
   useEffect(() => {
-    if (!access.ready) return;
+    if (!freshAccessChecked || !access.ready) return;
     const publicScreen = pathname === "/acesso";
 
     if (!publicScreen && !access.app) {
@@ -168,10 +186,10 @@ function RootComponent() {
     } else if (publicScreen && access.app) {
       void router.navigate({ to: "/", replace: true });
     }
-  }, [access.app, access.ready, pathname, router]);
+  }, [access.app, access.ready, freshAccessChecked, pathname, router]);
 
   useEffect(() => {
-    if (!access.app) return;
+    if (!freshAccessChecked || !access.app) return;
 
     const primaryTimer = window.setTimeout(() => {
       (["/sono", "/treinos", "/foco"] as const).forEach((to) => {
@@ -189,15 +207,15 @@ function RootComponent() {
       window.clearTimeout(primaryTimer);
       window.clearTimeout(secondaryTimer);
     };
-  }, [access.app, router]);
+  }, [access.app, freshAccessChecked, router]);
 
   const publicScreen = pathname === "/acesso";
-  const canRender = publicScreen || (access.ready && access.app);
+  const canRender = publicScreen || (freshAccessChecked && access.ready && access.app);
 
   return (
     <QueryClientProvider client={queryClient}>
       {canRender ? <Outlet /> : <div className="min-h-[100dvh] bg-background" />}
-      {!publicScreen && access.ready && access.app ? <BottomNav /> : null}
+      {!publicScreen && freshAccessChecked && access.ready && access.app ? <BottomNav /> : null}
     </QueryClientProvider>
   );
 }
