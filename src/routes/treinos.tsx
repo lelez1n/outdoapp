@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Camera,
   Check,
@@ -271,34 +271,32 @@ function TreinoTab() {
 
       {rest ? (
         <div
-          className={`fixed inset-x-3 bottom-[92px] z-[55] mx-auto max-w-xl overflow-hidden rounded-2xl border p-3 shadow-[0_14px_40px_rgba(0,0,0,0.28)] ${
+          className={`fixed inset-x-3 bottom-[92px] z-[55] mx-auto max-w-xl overflow-hidden rounded-xl border px-2.5 py-2 shadow-[0_10px_28px_rgba(0,0,0,0.24)] ${
             rest.remaining === 0
               ? "border-primary bg-primary text-primary-foreground"
               : "border-primary/30 bg-card"
           }`}
         >
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
             <div
-              className={`grid h-10 w-10 place-items-center rounded-xl ${
+              className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg ${
                 rest.remaining === 0 ? "bg-black/10" : "bg-primary/10 text-primary"
               }`}
             >
-              <TimerReset className="h-4 w-4" />
+              <TimerReset className="h-3.5 w-3.5" />
             </div>
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-[10px] opacity-65">Descanso · {rest.exerciseName}</p>
-              <p className="mt-0.5 font-display text-2xl font-extrabold tabular-nums">{formatRest(rest.remaining)}</p>
-            </div>
+            <p className="min-w-0 flex-1 truncate text-[9px] opacity-70">Descanso · {rest.exerciseName}</p>
+            <p className="font-display text-lg font-extrabold tabular-nums">{formatRest(rest.remaining)}</p>
             <button
               type="button"
               onClick={() => setRest(null)}
-              className="grid h-9 w-9 place-items-center rounded-xl bg-black/10"
+              className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-black/10"
               aria-label="Fechar descanso"
             >
-              <X className="h-4 w-4" />
+              <X className="h-3.5 w-3.5" />
             </button>
           </div>
-          <div className="mt-2 h-1 overflow-hidden rounded-full bg-black/10">
+          <div className="mt-1.5 h-0.5 overflow-hidden rounded-full bg-black/10">
             <div
               className="h-full bg-current transition-[width] duration-300"
               style={{
@@ -349,11 +347,69 @@ function ExerciseCard({
 }) {
   const [expanded, setExpanded] = useState(true);
   const [restMinutesDraft, setRestMinutesDraft] = useState(() => formatEditableMinutes(exercise.restSeconds));
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const [cameraError, setCameraError] = useState("");
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
 
-  const onPhoto = async (file?: File) => {
-    if (!file) return;
-    const data = await compressImage(file, 720, 0.72);
-    onUpdate((current) => ({ ...current, photo: data }));
+  const stopCamera = () => {
+    streamRef.current?.getTracks().forEach((track) => track.stop());
+    streamRef.current = null;
+    if (videoRef.current) videoRef.current.srcObject = null;
+    setCameraOpen(false);
+  };
+
+  useEffect(() => {
+    if (!cameraOpen || !videoRef.current || !streamRef.current) return;
+    videoRef.current.srcObject = streamRef.current;
+    void videoRef.current.play().catch(() => undefined);
+  }, [cameraOpen]);
+
+  useEffect(() => {
+    return () => {
+      streamRef.current?.getTracks().forEach((track) => track.stop());
+    };
+  }, []);
+
+  const openCamera = async () => {
+    setCameraError("");
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setCameraError("A câmera não está disponível neste navegador. Abra o Outdo no Chrome ou Safari e permita acesso à câmera.");
+      return;
+    }
+
+    try {
+      streamRef.current?.getTracks().forEach((track) => track.stop());
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: {
+          facingMode: { ideal: "environment" },
+          width: { ideal: 1280 },
+          height: { ideal: 960 },
+        },
+        audio: false,
+      });
+      streamRef.current = stream;
+      setCameraOpen(true);
+    } catch {
+      setCameraError("Não consegui abrir a câmera. Confira a permissão de câmera do Outdo e tente novamente.");
+    }
+  };
+
+  const captureCameraPhoto = () => {
+    const video = videoRef.current;
+    if (!video || video.videoWidth <= 0 || video.videoHeight <= 0) return;
+
+    const max = 720;
+    const scale = Math.min(1, max / Math.max(video.videoWidth, video.videoHeight));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(video.videoWidth * scale));
+    canvas.height = Math.max(1, Math.round(video.videoHeight * scale));
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    const photo = canvas.toDataURL("image/jpeg", 0.72);
+    onUpdate((current) => ({ ...current, photo }));
+    stopCamera();
   };
 
   const addSet = () =>
@@ -400,31 +456,28 @@ function ExerciseCard({
       {expanded ? (
         <div className="border-t border-border p-4 pt-3">
           <div className="grid grid-cols-[96px_1fr] gap-3">
-            <label className="group relative grid h-24 cursor-pointer place-items-center overflow-hidden rounded-xl border border-dashed border-border bg-secondary/55">
+            <button
+              type="button"
+              onClick={() => void openCamera()}
+              className="group relative grid h-24 place-items-center overflow-hidden rounded-xl border border-dashed border-border bg-secondary/55"
+              aria-label={`Tirar foto da máquina de ${exercise.name}`}
+            >
               {exercise.photo ? (
-                <img
-                  src={exercise.photo}
-                  alt={`Máquina usada em ${exercise.name}`}
-                  className="h-full w-full object-cover"
-                />
+                <>
+                  <img
+                    src={exercise.photo}
+                    alt={`Máquina usada em ${exercise.name}`}
+                    className="h-full w-full object-cover"
+                  />
+                  <span className="absolute inset-x-1.5 bottom-1.5 rounded-lg bg-black/65 px-2 py-1 text-center text-[8px] font-semibold text-white">Nova foto</span>
+                </>
               ) : (
                 <div className="text-center text-muted-foreground">
                   <Camera className="mx-auto h-4 w-4" />
                   <p className="mt-1 text-[8px]">Tirar foto</p>
                 </div>
               )}
-              <input
-                type="file"
-                accept="image/*"
-                capture="environment"
-                className="hidden"
-                aria-label={`Abrir câmera para fotografar a máquina de ${exercise.name}`}
-                onChange={(event) => {
-                  void onPhoto(event.target.files?.[0]);
-                  event.currentTarget.value = "";
-                }}
-              />
-            </label>
+            </button>
 
             <div>
               <p className="text-[10px] font-semibold text-muted-foreground">Descanso entre séries</p>
@@ -467,6 +520,8 @@ function ExerciseCard({
               </div>
             </div>
           </div>
+
+          {cameraError ? <p className="mt-2 text-[10px] leading-relaxed text-destructive">{cameraError}</p> : null}
 
           {exercise.photo ? (
             <button
@@ -590,6 +645,32 @@ function ExerciseCard({
           </div>
         </div>
       ) : null}
+
+      {cameraOpen ? (
+        <div className="fixed inset-0 z-[120] flex flex-col bg-black" role="dialog" aria-modal="true" aria-label="Câmera">
+          <div className="relative min-h-0 flex-1 overflow-hidden">
+            <video ref={videoRef} autoPlay muted playsInline className="h-full w-full object-cover" />
+            <button
+              type="button"
+              onClick={stopCamera}
+              className="absolute right-4 top-[max(16px,env(safe-area-inset-top))] grid h-11 w-11 place-items-center rounded-full bg-black/55 text-white backdrop-blur"
+              aria-label="Fechar câmera"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          </div>
+          <div className="flex items-center justify-center bg-black px-4 pb-[max(24px,env(safe-area-inset-bottom))] pt-5">
+            <button
+              type="button"
+              onClick={captureCameraPhoto}
+              className="grid h-16 w-16 place-items-center rounded-full border-4 border-white bg-white/20 active:scale-95"
+              aria-label="Capturar foto"
+            >
+              <span className="h-12 w-12 rounded-full bg-white" />
+            </button>
+          </div>
+        </div>
+      ) : null}
     </article>
   );
 }
@@ -608,25 +689,4 @@ function formatRestMinutes(seconds: number) {
 function formatEditableMinutes(seconds: number) {
   const minutes = Math.round((seconds / 60) * 100) / 100;
   return String(minutes).replace(".", ",");
-}
-
-async function compressImage(file: File, max = 720, quality = 0.72): Promise<string> {
-  return new Promise((resolve) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      const image = new Image();
-      image.onload = () => {
-        const scale = Math.min(1, max / Math.max(image.width, image.height));
-        const canvas = document.createElement("canvas");
-        canvas.width = Math.round(image.width * scale);
-        canvas.height = Math.round(image.height * scale);
-        const ctx = canvas.getContext("2d");
-        if (!ctx) return resolve(String(reader.result ?? ""));
-        ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
-        resolve(canvas.toDataURL("image/jpeg", quality));
-      };
-      image.src = String(reader.result ?? "");
-    };
-    reader.readAsDataURL(file);
-  });
 }
