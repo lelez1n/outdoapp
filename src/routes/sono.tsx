@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { Check, MoonStar, Sunrise } from "lucide-react";
+import { Check, MoonStar, Sunrise, Trash2 } from "lucide-react";
 import { Screen, ScreenHeader } from "@/components/Screen";
 import { WeeklyLineChart } from "@/components/WeeklyLineChart";
 import { WEEKDAYS, addDays, startOfWeek, todayKey, useStored } from "@/lib/store";
@@ -154,6 +154,20 @@ function Sono() {
     setSaved(true);
   };
 
+  const deleteEntry = (key: string) => {
+    if (!window.confirm("Excluir este registro de sono?")) return;
+    setLog((prev) => {
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
+    if (key === today) setSaved(false);
+  };
+
+  const weekRecords = days
+    .map((day, index) => ({ day, index, key: todayKey(day), entry: log[todayKey(day)] }))
+    .filter((item): item is { day: Date; index: number; key: string; entry: SleepEntry } => Boolean(item.entry));
+
   return (
     <Screen>
       <ScreenHeader eyebrow="SLEEP / RECOVERY" title="Sono" />
@@ -272,6 +286,47 @@ function Sono() {
           <WeeklyLineChart points={sleepPoints} labels={WEEKDAYS} ariaLabel="Padrão de sono da semana" />
         </div>
       </section>
+
+      {weekRecords.length > 0 ? (
+        <section className="mt-5">
+          <div className="mb-2 flex items-center justify-between gap-3 px-1">
+            <div>
+              <p className="outdo-eyebrow">REGISTROS</p>
+              <h2 className="mt-1 font-display text-base font-bold">Esta semana</h2>
+            </div>
+            <span className="text-[9px] text-muted-foreground">toque na lixeira para excluir</span>
+          </div>
+
+          <div className="space-y-2">
+            {weekRecords.map(({ day, index, key, entry }) => {
+              const signal = sleepSignal(entry);
+              return (
+                <div key={key} className="card-surface flex items-center gap-3 px-3.5 py-3">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2">
+                      <p className="text-xs font-bold">{WEEKDAYS[index]}</p>
+                      <span className="text-[10px] text-muted-foreground">
+                        {String(day.getDate()).padStart(2, "0")}/{String(day.getMonth() + 1).padStart(2, "0")}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-[11px] text-muted-foreground">
+                      {entry.bedtime} → {entry.wake} · {formatDuration(entry.minutes)} · <span style={{ color: signal.color }}>{entry.quality}</span>
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => deleteEntry(key)}
+                    aria-label={`Excluir registro de ${WEEKDAYS[index]}`}
+                    className="grid h-9 w-9 shrink-0 place-items-center rounded-xl text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive active:scale-95"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      ) : null}
     </Screen>
   );
 }
