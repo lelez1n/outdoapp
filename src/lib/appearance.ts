@@ -119,6 +119,15 @@ export function getStoredAppearance() {
 
     const storedAccent = JSON.parse(localStorage.getItem("outdo:accentColor") ?? "null");
     accent = sanitizeAccent(storedAccent);
+
+    // Quem já escolheu preto no seletor personalizado migra automaticamente para
+    // o tema Outdo Black, em vez de receber um cinza clareado pelo contraste seguro.
+    if (mode === "dark" && accent === "#000000") {
+      mode = "black";
+      accent = DEFAULT_ACCENT;
+      localStorage.setItem("outdo:appearanceMode", JSON.stringify("black"));
+      localStorage.setItem("outdo:accentColor", JSON.stringify(DEFAULT_ACCENT));
+    }
   } catch {
     // Mantém os padrões se houver dados antigos inválidos no navegador.
   }
