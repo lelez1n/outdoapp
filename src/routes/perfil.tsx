@@ -46,6 +46,11 @@ const MODES: { id: AppearanceMode; label: string; Icon: typeof Moon }[] = [
   { id: "system", label: "Sistema", Icon: Monitor },
 ];
 
+const COLOR_PRESETS = [
+  { label: "Preto", color: "#000000", blackTheme: true },
+  ...ACCENT_PRESETS.map((preset) => ({ ...preset, blackTheme: false })),
+];
+
 const LANGUAGES = [
   { id: "pt-BR", label: "Português (Brasil)", ready: true },
   { id: "en", label: "English", ready: false },
@@ -69,10 +74,19 @@ function Perfil() {
   };
 
   const changeAccent = (color: string) => {
-    if (blackMode) return;
     const normalized = color.toUpperCase();
+
+    if (normalized === "#000000") {
+      setAppearanceMode("black");
+      setAccentColor(DEFAULT_ACCENT);
+      applyAppearance("black", DEFAULT_ACCENT);
+      return;
+    }
+
+    const nextMode: AppearanceMode = blackMode ? "dark" : appearanceMode;
+    if (blackMode) setAppearanceMode(nextMode);
     setAccentColor(normalized);
-    applyAppearance(appearanceMode, normalized);
+    applyAppearance(nextMode, normalized);
   };
 
   return (
@@ -121,47 +135,50 @@ function Perfil() {
         </div>
 
         {blackMode ? (
-          <div className="mt-3 rounded-xl border border-primary/20 bg-primary/[0.045] px-3 py-2.5">
+          <div className="mt-3 rounded-xl border border-primary/25 bg-primary/[0.055] px-3 py-2.5">
             <p className="text-xs font-semibold text-foreground">Preto, branco e dourado.</p>
-            <p className="mt-0.5 text-[10px] leading-relaxed text-muted-foreground">Outdo Black usa o dourado oficial da marca para manter contraste e identidade.</p>
+            <p className="mt-0.5 text-[10px] leading-relaxed text-muted-foreground">Outdo Black usa preto profundo, superfícies quentes e o dourado oficial nos detalhes.</p>
           </div>
         ) : null}
 
-        <div className={`mt-5 border-t border-border pt-5 ${blackMode ? "opacity-45" : ""}`}>
+        <div className="mt-5 border-t border-border pt-5">
           <div className="flex items-end justify-between gap-3">
             <div>
               <p className="font-mono text-[9px] tracking-[0.14em] text-muted-foreground uppercase">cor principal</p>
-              <p className="mt-1 text-xs text-muted-foreground">{blackMode ? "Fixada no dourado da marca neste tema." : "Use uma pronta ou escolha a sua."}</p>
+              <p className="mt-1 text-xs text-muted-foreground">Deslize para ver as opções ou escolha a sua.</p>
             </div>
-            <label className={`flex items-center gap-2 rounded-xl border border-border bg-secondary/60 px-3 py-2 text-[11px] font-semibold ${blackMode ? "cursor-not-allowed" : "cursor-pointer"}`}>
+            <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-border bg-secondary/60 px-3 py-2 text-[11px] font-semibold">
               Personalizada
               <input
                 type="color"
-                value={blackMode ? DEFAULT_ACCENT : accentColor}
-                disabled={blackMode}
+                value={blackMode ? "#000000" : accentColor}
                 onChange={(event) => changeAccent(event.target.value)}
-                className="h-6 w-6 cursor-pointer appearance-none overflow-hidden rounded-lg border-0 bg-transparent p-0 disabled:cursor-not-allowed"
+                className="h-6 w-6 cursor-pointer appearance-none overflow-hidden rounded-lg border-0 bg-transparent p-0"
               />
             </label>
           </div>
 
-          <div className="mt-3 grid grid-cols-6 gap-2">
-            {ACCENT_PRESETS.map((preset) => {
-              const active = (blackMode ? DEFAULT_ACCENT : accentColor).toUpperCase() === preset.color;
+          <div className="no-scrollbar mt-3 flex gap-2 overflow-x-auto px-0.5 pb-2 pt-0.5">
+            {COLOR_PRESETS.map((preset) => {
+              const active = preset.blackTheme ? blackMode : !blackMode && accentColor.toUpperCase() === preset.color;
               return (
                 <button
                   key={preset.color}
                   type="button"
-                  disabled={blackMode}
                   aria-label={`Usar ${preset.label}`}
                   title={preset.label}
                   onClick={() => changeAccent(preset.color)}
-                  className={`relative aspect-square rounded-xl border transition-transform duration-100 active:scale-90 disabled:cursor-not-allowed ${
+                  className={`relative h-11 w-11 shrink-0 rounded-xl border transition-transform duration-100 active:scale-90 ${
                     active ? "border-foreground ring-2 ring-primary ring-offset-2 ring-offset-background" : "border-white/10"
                   }`}
                   style={{ backgroundColor: preset.color }}
                 >
-                  {active ? <span className="absolute inset-0 grid place-items-center text-black/75"><Check className="h-4 w-4" strokeWidth={3} /></span> : null}
+                  {preset.blackTheme ? <span className="absolute inset-[5px] rounded-lg border border-white/15" /> : null}
+                  {active ? (
+                    <span className={`absolute inset-0 grid place-items-center ${preset.blackTheme ? "text-white" : "text-black/75"}`}>
+                      <Check className="h-4 w-4" strokeWidth={3} />
+                    </span>
+                  ) : null}
                 </button>
               );
             })}
