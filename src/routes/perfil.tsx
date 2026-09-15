@@ -14,11 +14,13 @@ import {
   RefreshCw,
   Sun,
   Trophy,
+  Users,
 } from "lucide-react";
 import { Screen, ScreenHeader } from "@/components/Screen";
 import { ProfilePhotoEditor } from "@/components/ProfilePhotoEditor";
 import { useStored } from "@/lib/store";
 import { signOutAccess } from "@/lib/access-guard";
+import { OUTDO_COMMUNITY_URL, OUTDO_SUPPORT_URL } from "@/lib/external-links";
 import {
   ACCENT_PRESETS,
   DEFAULT_ACCENT,
@@ -35,9 +37,6 @@ export const Route = createFileRoute("/perfil")({
   }),
   component: Perfil,
 });
-
-const SUPPORT_URL =
-  "https://wa.me/5551994098614?text=Ol%C3%A1%2C%20preciso%20de%20ajuda%20com%20o%20Outdo.";
 
 const MODES: { id: AppearanceMode; label: string; Icon: typeof Moon }[] = [
   { id: "dark", label: "Padrão", Icon: Moon },
@@ -194,7 +193,16 @@ function Perfil() {
           <ChevronRight className="h-4 w-4 text-muted-foreground" />
         </Link>
 
-        <a href={SUPPORT_URL} target="_blank" rel="noreferrer" className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 border-b border-border py-4">
+        <a href={OUTDO_COMMUNITY_URL} target="_blank" rel="noreferrer" className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 border-b border-border py-4">
+          <span className="grid h-10 w-10 place-items-center rounded-xl bg-secondary text-muted-foreground"><Users className="h-4 w-4" /></span>
+          <div>
+            <p className="text-sm font-semibold">Comunidade Outdo</p>
+            <p className="mt-0.5 text-[10px] text-muted-foreground">Entre na comunidade oficial no WhatsApp.</p>
+          </div>
+          <ChevronRight className="h-4 w-4 text-muted-foreground" />
+        </a>
+
+        <a href={OUTDO_SUPPORT_URL} target="_blank" rel="noreferrer" className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 border-b border-border py-4">
           <span className="grid h-10 w-10 place-items-center rounded-xl bg-secondary text-muted-foreground"><MessageCircle className="h-4 w-4" /></span>
           <div>
             <p className="text-sm font-semibold">Suporte</p>
@@ -265,7 +273,7 @@ function Perfil() {
         <ChevronRight className="h-4 w-4" />
       </button>
 
-      <p className="mt-5 text-center font-mono text-[9px] tracking-[0.08em] text-muted-foreground">OUTDO / BUILD 1.0.9</p>
+      <p className="mt-5 text-center font-mono text-[9px] tracking-[0.08em] text-muted-foreground">OUTDO / BUILD 1.0.10</p>
     </Screen>
   );
 }
