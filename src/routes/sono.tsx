@@ -33,6 +33,9 @@ const qualities: { value: Quality; label: string }[] = [
   { value: "Boa", label: "Bem" },
 ];
 
+const HOURS = Array.from({ length: 24 }, (_, index) => String(index).padStart(2, "0"));
+const MINUTES = Array.from({ length: 60 }, (_, index) => String(index).padStart(2, "0"));
+
 function timeToMinutes(value: string) {
   const [h, m] = value.split(":").map(Number);
   return (h || 0) * 60 + (m || 0);
@@ -64,6 +67,46 @@ function sleepSignal(entry?: SleepEntry) {
   if (entry.quality === "Ruim") return { color: "#EF5350", label: "ruim" };
   if (entry.quality === "Regular") return { color: "#F2B84B", label: "regular" };
   return { color: "#43C776", label: "bem" };
+}
+
+function Time24Field({
+  value,
+  onChange,
+  hourLabel,
+  minuteLabel,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  hourLabel: string;
+  minuteLabel: string;
+}) {
+  const [hour = "00", minute = "00"] = value.split(":");
+
+  return (
+    <div className="mt-2 grid grid-cols-[1fr_auto_1fr] items-center gap-1.5">
+      <select
+        aria-label={hourLabel}
+        value={hour}
+        onChange={(event) => onChange(`${event.target.value}:${minute}`)}
+        className="min-w-0 appearance-none rounded-xl border border-border/80 bg-secondary/75 px-2 py-2.5 text-center font-sans text-lg font-semibold tabular-nums outline-none transition-colors focus:border-primary/60"
+      >
+        {HOURS.map((item) => (
+          <option key={item} value={item}>{item}</option>
+        ))}
+      </select>
+      <span className="font-sans text-lg font-bold text-muted-foreground">:</span>
+      <select
+        aria-label={minuteLabel}
+        value={minute}
+        onChange={(event) => onChange(`${hour}:${event.target.value}`)}
+        className="min-w-0 appearance-none rounded-xl border border-border/80 bg-secondary/75 px-2 py-2.5 text-center font-sans text-lg font-semibold tabular-nums outline-none transition-colors focus:border-primary/60"
+      >
+        {MINUTES.map((item) => (
+          <option key={item} value={item}>{item}</option>
+        ))}
+      </select>
+    </div>
+  );
 }
 
 function Sono() {
@@ -127,36 +170,38 @@ function Sono() {
         </div>
 
         <div className="mt-5 grid grid-cols-2 gap-2">
-          <label className="rounded-2xl border border-border bg-background/60 p-3">
+          <div className="rounded-2xl border border-border bg-background/60 p-3">
             <span className="flex items-center gap-2 text-[10px] font-semibold tracking-[0.1em] text-muted-foreground uppercase">
               <MoonStar className="h-3.5 w-3.5" /> Deitei
             </span>
-            <input
-              type="time"
+            <Time24Field
               value={bedtime}
-              onChange={(event) => {
-                setBedtime(event.target.value);
+              hourLabel="Hora em que deitou"
+              minuteLabel="Minutos em que deitou"
+              onChange={(value) => {
+                setBedtime(value);
                 setSaved(false);
               }}
-              className="mt-2 w-full bg-transparent font-sans text-xl font-semibold tracking-[-0.02em] tabular-nums outline-none"
             />
-          </label>
+          </div>
 
-          <label className="rounded-2xl border border-border bg-background/60 p-3">
+          <div className="rounded-2xl border border-border bg-background/60 p-3">
             <span className="flex items-center gap-2 text-[10px] font-semibold tracking-[0.1em] text-muted-foreground uppercase">
               <Sunrise className="h-3.5 w-3.5" /> Acordei
             </span>
-            <input
-              type="time"
+            <Time24Field
               value={wake}
-              onChange={(event) => {
-                setWake(event.target.value);
+              hourLabel="Hora em que acordou"
+              minuteLabel="Minutos em que acordou"
+              onChange={(value) => {
+                setWake(value);
                 setSaved(false);
               }}
-              className="mt-2 w-full bg-transparent font-sans text-xl font-semibold tracking-[-0.02em] tabular-nums outline-none"
             />
-          </label>
+          </div>
         </div>
+
+        <p className="mt-2 text-center font-mono text-[9px] tracking-[0.08em] text-muted-foreground/70">FORMATO 24H</p>
 
         <div className="mt-3 flex items-center justify-between gap-3 rounded-2xl border border-border bg-background/45 px-3.5 py-3">
           <div>
