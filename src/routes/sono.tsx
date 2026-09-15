@@ -68,8 +68,7 @@ function durationSignal(totalMinutes: number) {
   const hours = totalMinutes / 60;
   if (hours < 5) return { color: "#EF5350", label: "Ruim", detail: "4h ou menos" };
   if (hours < 7) return { color: "#F2B84B", label: "Regular", detail: "5 a 6h" };
-  if (hours < 9) return { color: "#43C776", label: "Bom", detail: "7 a 8h" };
-  return { color: "#6FCF83", label: "Bom, por vezes ruim", detail: "9h ou mais" };
+  return { color: "#2FBF71", label: "Excelente", detail: "7h ou mais" };
 }
 
 function sleepSignal(entry?: SleepEntry) {
