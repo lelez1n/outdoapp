@@ -1,4 +1,4 @@
-export type AppearanceMode = "dark" | "light" | "system";
+export type AppearanceMode = "dark" | "black" | "light" | "system";
 
 export const DEFAULT_ACCENT = "#D4AF37";
 
@@ -60,6 +60,7 @@ function safeAccent(hex: string, mode: "dark" | "light") {
 }
 
 export function resolveAppearanceMode(mode: AppearanceMode): "dark" | "light" {
+  if (mode === "black") return "dark";
   if (mode !== "system") return mode;
   if (typeof window === "undefined") return "dark";
   return window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
@@ -68,13 +69,16 @@ export function resolveAppearanceMode(mode: AppearanceMode): "dark" | "light" {
 export function applyAppearance(mode: AppearanceMode, accent: string) {
   if (typeof document === "undefined") return;
 
+  const blackMode = mode === "black";
   const resolved = resolveAppearanceMode(mode);
-  const { color, foreground } = safeAccent(accent, resolved);
+  const effectiveAccent = blackMode ? DEFAULT_ACCENT : accent;
+  const { color, foreground } = safeAccent(effectiveAccent, resolved);
   const root = document.documentElement;
 
-  root.classList.toggle("theme-light", resolved === "light");
+  root.classList.toggle("theme-light", resolved === "light" && !blackMode);
+  root.classList.toggle("theme-black", blackMode);
   root.classList.remove("theme-gold", "theme-ice", "theme-violet");
-  root.dataset["appearance"] = resolved;
+  root.dataset["appearance"] = blackMode ? "black" : resolved;
   root.style.colorScheme = resolved;
   root.style.setProperty("--primary", color);
   root.style.setProperty("--primary-foreground", foreground);
@@ -84,7 +88,7 @@ export function applyAppearance(mode: AppearanceMode, accent: string) {
 
   document
     .querySelector('meta[name="theme-color"]')
-    ?.setAttribute("content", resolved === "light" ? "#F7F6F2" : "#070706");
+    ?.setAttribute("content", blackMode ? "#000000" : resolved === "light" ? "#F7F6F2" : "#070706");
 }
 
 export function getStoredAppearance() {
@@ -97,7 +101,7 @@ export function getStoredAppearance() {
 
   try {
     const storedMode = JSON.parse(localStorage.getItem("outdo:appearanceMode") ?? "null");
-    if (storedMode === "dark" || storedMode === "light" || storedMode === "system") {
+    if (storedMode === "dark" || storedMode === "black" || storedMode === "light" || storedMode === "system") {
       mode = storedMode;
     } else {
       const legacyTheme = JSON.parse(localStorage.getItem("outdo:theme") ?? "null");
