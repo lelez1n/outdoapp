@@ -27,7 +27,13 @@ function enqueueUserKvWrite(userId: string, key: string, value: unknown) {
     });
 }
 
+function resolvedStoredKey(key: string) {
+  if (key !== "meals") return key;
+  return `${key}:${todayKey(startOfWeek())}`;
+}
+
 export function useStored<T>(key: string, initial: T) {
+  const storageKey = resolvedStoredKey(key);
   const [value, setValue] = useState<T>(initial);
   const [loaded, setLoaded] = useState(false);
   const userIdRef = useRef<string | null>(null);
@@ -37,6 +43,7 @@ export function useStored<T>(key: string, initial: T) {
   useEffect(() => {
     let cancelled = false;
     changedSinceLoadStartedRef.current = false;
+    setLoaded(false);
 
     const load = async () => {
       const { data: sessionData } = await supabase.auth.getSession();
@@ -58,7 +65,7 @@ export function useStored<T>(key: string, initial: T) {
         return;
       }
 
-      const localKey = `outdo:${userId}:${key}`;
+      const localKey = `outdo:${userId}:${storageKey}`;
       try {
         const localRaw = localStorage.getItem(localKey);
         if (localRaw && !cancelled && !changedSinceLoadStartedRef.current) {
@@ -72,7 +79,7 @@ export function useStored<T>(key: string, initial: T) {
         .from("user_kv")
         .select("value")
         .eq("user_id", userId)
-        .eq("key", key)
+        .eq("key", storageKey)
         .maybeSingle();
 
       if (!error && data?.value !== undefined) {
@@ -84,6 +91,29 @@ export function useStored<T>(key: string, initial: T) {
         } catch {
           /* cache is best effort */
         }
+      } else if (!error && key === "meals" && storageKey !== key) {
+        // One-time migration from the old all-weeks diet key into the current week.
+        const { data: oldMeals, error: oldMealsError } = await supabase
+          .from("user_kv")
+          .select("value")
+          .eq("user_id", userId)
+          .eq("key", key)
+          .maybeSingle();
+
+        if (!oldMealsError && oldMeals?.value !== undefined) {
+          const migrated = oldMeals.value as T;
+          if (!cancelled && !changedSinceLoadStartedRef.current) setValue(migrated);
+          try { localStorage.setItem(localKey, JSON.stringify(migrated)); } catch { /* best effort */ }
+          enqueueUserKvWrite(userId, storageKey, migrated);
+          void supabase.from("user_kv").delete().eq("user_id", userId).eq("key", key);
+        } else if (legacyValue !== undefined) {
+          if (!cancelled && !changedSinceLoadStartedRef.current) setValue(legacyValue);
+          try { localStorage.setItem(localKey, JSON.stringify(legacyValue)); } catch { /* best effort */ }
+          enqueueUserKvWrite(userId, storageKey, legacyValue);
+          try { localStorage.removeItem(legacyKey); } catch { /* ignore */ }
+        } else if (!cancelled && !changedSinceLoadStartedRef.current) {
+          setValue(initial);
+        }
       } else if (!error && legacyValue !== undefined) {
         if (!cancelled && !changedSinceLoadStartedRef.current) setValue(legacyValue);
         try {
@@ -91,15 +121,17 @@ export function useStored<T>(key: string, initial: T) {
         } catch {
           /* cache is best effort */
         }
-        if (!changedSinceLoadStartedRef.current) enqueueUserKvWrite(userId, key, legacyValue);
+        if (!changedSinceLoadStartedRef.current) enqueueUserKvWrite(userId, storageKey, legacyValue);
         try { localStorage.removeItem(legacyKey); } catch { /* ignore */ }
+      } else if (!cancelled && !changedSinceLoadStartedRef.current) {
+        setValue(initial);
       }
 
       const pending = pendingWriteRef.current;
       if (pending !== undefined) {
         pendingWriteRef.current = undefined;
         try { localStorage.setItem(localKey, JSON.stringify(pending)); } catch { /* cache is best effort */ }
-        enqueueUserKvWrite(userId, key, pending);
+        enqueueUserKvWrite(userId, storageKey, pending);
       }
 
       if (!cancelled) setLoaded(true);
@@ -107,7 +139,7 @@ export function useStored<T>(key: string, initial: T) {
 
     void load();
     return () => { cancelled = true; };
-  }, [key]);
+  }, [key, storageKey]);
 
   const update = useCallback(
     (next: T | ((prev: T) => T)) => {
@@ -118,11 +150,11 @@ export function useStored<T>(key: string, initial: T) {
 
         if (userId) {
           try {
-            localStorage.setItem(`outdo:${userId}:${key}`, JSON.stringify(resolved));
+            localStorage.setItem(`outdo:${userId}:${storageKey}`, JSON.stringify(resolved));
           } catch {
             /* cache is best effort */
           }
-          enqueueUserKvWrite(userId, key, resolved);
+          enqueueUserKvWrite(userId, storageKey, resolved);
         } else {
           pendingWriteRef.current = resolved;
         }
@@ -130,7 +162,7 @@ export function useStored<T>(key: string, initial: T) {
         return resolved;
       });
     },
-    [key],
+    [storageKey],
   );
 
   return [value, update, loaded] as const;
@@ -141,7 +173,10 @@ export const uid = () => crypto.randomUUID?.() ?? Math.random().toString(36).sli
 export const WEEKDAYS = ["SEG", "TER", "QUA", "QUI", "SEX", "SÁB", "DOM"];
 
 export function todayKey(d = new Date()) {
-  return d.toISOString().slice(0, 10);
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
 }
 
 export function startOfWeek(d = new Date()) {
