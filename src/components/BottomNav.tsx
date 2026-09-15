@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { GripVertical, LockKeyhole, Minus, Plus, SlidersHorizontal, X } from "lucide-react";
 import { OutdoGlyph, type OutdoGlyphName } from "@/components/OutdoBrand";
 import { useAccessState } from "@/lib/access-guard";
@@ -133,7 +133,7 @@ export function BottomNav() {
     });
   };
 
-  const dragShortcut = (event: React.PointerEvent<HTMLButtonElement>, id: ShortcutId) => {
+  const dragShortcut = (event: ReactPointerEvent<HTMLButtonElement>, id: ShortcutId) => {
     if (!draggingId || draggingId !== id) return;
     const target = document
       .elementFromPoint(event.clientX, event.clientY)
