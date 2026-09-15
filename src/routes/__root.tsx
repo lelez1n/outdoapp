@@ -142,19 +142,21 @@ function RootComponent() {
     setFreshAccessChecked(false);
     void validate(true, true);
 
-    const { data: listener } = supabase.auth.onAuthStateChange(() => {
-      setFreshAccessChecked(false);
+    const { data: listener } = supabase.auth.onAuthStateChange((event) => {
+      // Token refreshes and session recovery should not blank an already-open app.
+      // Only a real sign-out closes protected UI immediately.
+      if (event === "SIGNED_OUT") setFreshAccessChecked(false);
       window.setTimeout(() => { void validate(true, true); }, 0);
     });
 
-    const revalidateIfNeeded = () => { void validate(false); };
+    const revalidateIfNeeded = () => { void validate(true, true); };
     const onVisibility = () => {
-      if (document.visibilityState === "visible") revalidateIfNeeded();
+      if (document.visibilityState === "visible") void validate(true, true);
     };
-    const onPageHide = () => {
-      // When browsers keep this document in the back-forward cache, keep the
-      // protected UI closed. A fresh entitlement check reopens it on restore.
-      setFreshAccessChecked(false);
+    const onPageHide = (event: PageTransitionEvent) => {
+      // Normal app backgrounding must keep the current screen mounted. Only a
+      // back-forward-cache snapshot is closed until it is freshly revalidated.
+      if (event.persisted) setFreshAccessChecked(false);
     };
     const onPageShow = (event: PageTransitionEvent) => {
       if (!event.persisted) return;
