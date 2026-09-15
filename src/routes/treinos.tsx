@@ -15,6 +15,7 @@ import {
   Utensils,
   X,
 } from "lucide-react";
+import { DietTab } from "@/components/DietTab";
 import { Screen, ScreenHeader, Segmented } from "@/components/Screen";
 import { WEEKDAYS, uid, useStored } from "@/lib/store";
 
@@ -190,7 +191,7 @@ function Treinos() {
       <div className="mt-5">
         <Segmented value={tab} onChange={setTab} options={[{ value: "treino", label: "Treinos" }, { value: "dieta", label: "Dieta" }]} />
       </div>
-      {tab === "treino" ? <TreinoTab /> : <DietaTab />}
+      {tab === "treino" ? <TreinoTab /> : <DietTab />}
     </Screen>
   );
 }
