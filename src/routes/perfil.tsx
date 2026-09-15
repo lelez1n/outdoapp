@@ -40,15 +40,9 @@ const SUPPORT_URL =
   "https://wa.me/5551994098614?text=Ol%C3%A1%2C%20preciso%20de%20ajuda%20com%20o%20Outdo.";
 
 const MODES: { id: AppearanceMode; label: string; Icon: typeof Moon }[] = [
-  { id: "dark", label: "Escuro", Icon: Moon },
-  { id: "black", label: "Outdo Black", Icon: Moon },
+  { id: "dark", label: "Padrão", Icon: Moon },
   { id: "light", label: "Claro", Icon: Sun },
   { id: "system", label: "Sistema", Icon: Monitor },
-];
-
-const COLOR_PRESETS = [
-  { label: "Preto", color: "#000000", blackTheme: true },
-  ...ACCENT_PRESETS.map((preset) => ({ ...preset, blackTheme: false })),
 ];
 
 const LANGUAGES = [
@@ -66,7 +60,6 @@ function Perfil() {
   const [appLanguage, setAppLanguage] = useStored("appLanguage", "pt-BR");
   const [notif, setNotif] = useStored("notif", false);
   const [showInstall, setShowInstall] = useState(false);
-  const blackMode = appearanceMode === "black";
 
   const changeMode = (mode: AppearanceMode) => {
     setAppearanceMode(mode);
@@ -75,18 +68,8 @@ function Perfil() {
 
   const changeAccent = (color: string) => {
     const normalized = color.toUpperCase();
-
-    if (normalized === "#000000") {
-      setAppearanceMode("black");
-      setAccentColor(DEFAULT_ACCENT);
-      applyAppearance("black", DEFAULT_ACCENT);
-      return;
-    }
-
-    const nextMode: AppearanceMode = blackMode ? "dark" : appearanceMode;
-    if (blackMode) setAppearanceMode(nextMode);
     setAccentColor(normalized);
-    applyAppearance(nextMode, normalized);
+    applyAppearance(appearanceMode, normalized);
   };
 
   return (
@@ -116,7 +99,7 @@ function Perfil() {
         <p className="outdo-eyebrow">APARÊNCIA / 02</p>
         <h2 className="mt-1 font-display text-lg font-extrabold">Do seu jeito</h2>
 
-        <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <div className="mt-4 grid grid-cols-3 gap-2">
           {MODES.map(({ id, label, Icon }) => {
             const active = appearanceMode === id;
             return (
@@ -134,13 +117,6 @@ function Perfil() {
           })}
         </div>
 
-        {blackMode ? (
-          <div className="mt-3 rounded-xl border border-primary/25 bg-primary/[0.055] px-3 py-2.5">
-            <p className="text-xs font-semibold text-foreground">Preto, branco e dourado.</p>
-            <p className="mt-0.5 text-[10px] leading-relaxed text-muted-foreground">Outdo Black usa preto profundo, superfícies quentes e o dourado oficial nos detalhes.</p>
-          </div>
-        ) : null}
-
         <div className="mt-5 border-t border-border pt-5">
           <div className="flex items-end justify-between gap-3">
             <div>
@@ -151,16 +127,16 @@ function Perfil() {
               Personalizada
               <input
                 type="color"
-                value={blackMode ? "#000000" : accentColor}
+                value={accentColor}
                 onChange={(event) => changeAccent(event.target.value)}
                 className="h-6 w-6 cursor-pointer appearance-none overflow-hidden rounded-lg border-0 bg-transparent p-0"
               />
             </label>
           </div>
 
-          <div className="no-scrollbar mt-3 flex gap-2 overflow-x-auto px-0.5 pb-2 pt-0.5">
-            {COLOR_PRESETS.map((preset) => {
-              const active = preset.blackTheme ? blackMode : !blackMode && accentColor.toUpperCase() === preset.color;
+          <div className="no-scrollbar -mx-1 mt-4 flex snap-x gap-2 overflow-x-auto px-1.5 pb-3 pt-2">
+            {ACCENT_PRESETS.map((preset) => {
+              const active = accentColor.toUpperCase() === preset.color;
               return (
                 <button
                   key={preset.color}
@@ -168,14 +144,13 @@ function Perfil() {
                   aria-label={`Usar ${preset.label}`}
                   title={preset.label}
                   onClick={() => changeAccent(preset.color)}
-                  className={`relative h-11 w-11 shrink-0 rounded-xl border transition-transform duration-100 active:scale-90 ${
+                  className={`relative h-11 w-11 shrink-0 snap-start rounded-xl border transition-transform duration-100 active:scale-90 ${
                     active ? "border-foreground ring-2 ring-primary ring-offset-2 ring-offset-background" : "border-white/10"
                   }`}
                   style={{ backgroundColor: preset.color }}
                 >
-                  {preset.blackTheme ? <span className="absolute inset-[5px] rounded-lg border border-white/15" /> : null}
                   {active ? (
-                    <span className={`absolute inset-0 grid place-items-center ${preset.blackTheme ? "text-white" : "text-black/75"}`}>
+                    <span className="absolute inset-0 grid place-items-center text-black/75">
                       <Check className="h-4 w-4" strokeWidth={3} />
                     </span>
                   ) : null}
