@@ -306,7 +306,7 @@ async function normalizeCatastrophicSsrResponse(response: Response): Promise<Res
   });
 }
 
-function isH3SwallowedErrorBody(body: string): boolean {
+function isH3SwallowedErrorBody(body: string) {
   try {
     const payload = JSON.parse(body) as { unhandled?: unknown; message?: unknown };
     return payload.unhandled === true && payload.message === "HTTPError";
@@ -337,20 +337,39 @@ function withCachePolicy(request: Request, response: Response) {
   });
 }
 
+function isLovablePreview(request: Request) {
+  const url = new URL(request.url);
+  return url.searchParams.has("__lovable_sha") || url.searchParams.has("__lovable_load_id");
+}
+
 function withSecurityHeaders(request: Request, response: Response) {
   const headers = new Headers(response.headers);
   const url = new URL(request.url);
+  const lovablePreview = isLovablePreview(request);
 
   headers.set("X-Content-Type-Options", "nosniff");
-  headers.set("X-Frame-Options", "DENY");
   headers.set("Referrer-Policy", "no-referrer");
   headers.set("Permissions-Policy", "camera=(self), microphone=(), geolocation=(), payment=()");
-  headers.set("Cross-Origin-Opener-Policy", "same-origin");
-  headers.set("Cross-Origin-Resource-Policy", "same-origin");
-  headers.set(
-    "Content-Security-Policy",
-    "base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; upgrade-insecure-requests",
-  );
+
+  if (lovablePreview) {
+    // Lovable renders this URL inside its editor preview. Keep production locked down,
+    // but allow only Lovable origins to frame requests carrying Lovable's preview markers.
+    headers.delete("X-Frame-Options");
+    headers.set("Cross-Origin-Opener-Policy", "unsafe-none");
+    headers.set("Cross-Origin-Resource-Policy", "cross-origin");
+    headers.set(
+      "Content-Security-Policy",
+      "base-uri 'self'; object-src 'none'; frame-ancestors https://lovable.dev https://*.lovable.dev; form-action 'self'; upgrade-insecure-requests",
+    );
+  } else {
+    headers.set("X-Frame-Options", "DENY");
+    headers.set("Cross-Origin-Opener-Policy", "same-origin");
+    headers.set("Cross-Origin-Resource-Policy", "same-origin");
+    headers.set(
+      "Content-Security-Policy",
+      "base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; upgrade-insecure-requests",
+    );
+  }
 
   if (url.protocol === "https:") {
     headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
