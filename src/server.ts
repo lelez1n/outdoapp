@@ -269,6 +269,14 @@ async function maybeHandleMealAnalysis(request: Request, env: unknown): Promise<
   const processEnv = (globalThis as typeof globalThis & { process?: { env?: RuntimeEnv } }).process?.env ?? {};
   const providedEnv = env && typeof env === "object" ? env as RuntimeEnv : {};
   const runtimeEnv: RuntimeEnv = { ...processEnv, ...providedEnv };
+
+  // Photo analysis is intentionally off for the current lifetime offer. This prevents
+  // any lead or direct request from consuming Lovable/OpenAI credits. When the premium
+  // photo feature is monetized, explicitly enable it in the deployment environment.
+  if (runtimeEnv["OUTDO_MEAL_AI_ENABLED"] !== "true") {
+    return json({ error: "Análise por foto em breve." }, 503);
+  }
+
   const providers = aiProviders(runtimeEnv);
 
   if (!providers.length) {
