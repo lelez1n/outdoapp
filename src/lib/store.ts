@@ -1,13 +1,41 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "./supabase";
 
+const userKvWriteQueues = new Map<string, Promise<void>>();
+
+function enqueueUserKvWrite(userId: string, key: string, value: unknown) {
+  const queueKey = `${userId}:${key}`;
+  const previous = userKvWriteQueues.get(queueKey) ?? Promise.resolve();
+
+  const next = previous
+    .catch(() => undefined)
+    .then(async () => {
+      const { error } = await supabase.from("user_kv").upsert(
+        { user_id: userId, key, value: value as any },
+        { onConflict: "user_id,key" },
+      );
+      if (error) throw error;
+    });
+
+  userKvWriteQueues.set(queueKey, next);
+  void next
+    .catch((error) => {
+      console.error(`Outdo: não foi possível sincronizar ${key}`, error);
+    })
+    .finally(() => {
+      if (userKvWriteQueues.get(queueKey) === next) userKvWriteQueues.delete(queueKey);
+    });
+}
+
 export function useStored<T>(key: string, initial: T) {
   const [value, setValue] = useState<T>(initial);
   const [loaded, setLoaded] = useState(false);
   const userIdRef = useRef<string | null>(null);
+  const changedSinceLoadStartedRef = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
+    changedSinceLoadStartedRef.current = false;
 
     const load = async () => {
       const { data: sessionData } = await supabase.auth.getSession();
@@ -24,7 +52,7 @@ export function useStored<T>(key: string, initial: T) {
       }
 
       if (!userId) {
-        if (!cancelled && legacyValue !== undefined) setValue(legacyValue);
+        if (!cancelled && !changedSinceLoadStartedRef.current && legacyValue !== undefined) setValue(legacyValue);
         if (!cancelled) setLoaded(true);
         return;
       }
@@ -32,7 +60,9 @@ export function useStored<T>(key: string, initial: T) {
       const localKey = `outdo:${userId}:${key}`;
       try {
         const localRaw = localStorage.getItem(localKey);
-        if (localRaw && !cancelled) setValue(JSON.parse(localRaw) as T);
+        if (localRaw && !cancelled && !changedSinceLoadStartedRef.current) {
+          setValue(JSON.parse(localRaw) as T);
+        }
       } catch {
         /* ignore malformed local cache */
       }
@@ -46,23 +76,22 @@ export function useStored<T>(key: string, initial: T) {
 
       if (!error && data?.value !== undefined) {
         const remoteValue = data.value as T;
-        if (!cancelled) setValue(remoteValue);
+        if (!cancelled && !changedSinceLoadStartedRef.current) setValue(remoteValue);
         try {
-          localStorage.setItem(localKey, JSON.stringify(remoteValue));
+          if (!changedSinceLoadStartedRef.current) localStorage.setItem(localKey, JSON.stringify(remoteValue));
           localStorage.removeItem(legacyKey);
         } catch {
           /* cache is best effort */
         }
       } else if (!error && legacyValue !== undefined) {
-        if (!cancelled) setValue(legacyValue);
-        try { localStorage.setItem(localKey, JSON.stringify(legacyValue)); } catch { /* cache is best effort */ }
-        const { error: migrationError } = await supabase.from("user_kv").upsert(
-          { user_id: userId, key, value: legacyValue as any },
-          { onConflict: "user_id,key" },
-        );
-        if (!migrationError) {
-          try { localStorage.removeItem(legacyKey); } catch { /* ignore */ }
+        if (!cancelled && !changedSinceLoadStartedRef.current) setValue(legacyValue);
+        try {
+          if (!changedSinceLoadStartedRef.current) localStorage.setItem(localKey, JSON.stringify(legacyValue));
+        } catch {
+          /* cache is best effort */
         }
+        enqueueUserKvWrite(userId, key, legacyValue);
+        try { localStorage.removeItem(legacyKey); } catch { /* ignore */ }
       }
 
       if (!cancelled) setLoaded(true);
@@ -74,16 +103,18 @@ export function useStored<T>(key: string, initial: T) {
 
   const update = useCallback(
     (next: T | ((prev: T) => T)) => {
+      changedSinceLoadStartedRef.current = true;
       setValue((prev) => {
         const resolved = typeof next === "function" ? (next as (p: T) => T)(prev) : next;
         const userId = userIdRef.current;
 
         if (userId) {
-          try { localStorage.setItem(`outdo:${userId}:${key}`, JSON.stringify(resolved)); } catch { /* cache is best effort */ }
-          void supabase.from("user_kv").upsert(
-            { user_id: userId, key, value: resolved as any },
-            { onConflict: "user_id,key" },
-          );
+          try {
+            localStorage.setItem(`outdo:${userId}:${key}`, JSON.stringify(resolved));
+          } catch {
+            /* cache is best effort */
+          }
+          enqueueUserKvWrite(userId, key, resolved);
         }
 
         return resolved;
