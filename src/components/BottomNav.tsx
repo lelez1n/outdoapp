@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { ChevronDown, ChevronUp, LockKeyhole, Minus, SlidersHorizontal, X } from "lucide-react";
+import { ChevronDown, ChevronUp, LockKeyhole, Minus, Plus, SlidersHorizontal, X } from "lucide-react";
 import { OutdoGlyph, type OutdoGlyphName } from "@/components/OutdoBrand";
 import { useAccessState } from "@/lib/access-guard";
 import { useStored } from "@/lib/store";
@@ -173,11 +173,18 @@ export function BottomNav() {
                         type="button"
                         disabled={full}
                         onClick={() => toggleShortcut(item.id)}
-                        className="relative rounded-[4px_14px_14px_14px] border border-border bg-background/65 p-3 text-left transition-colors hover:border-primary/30 disabled:opacity-40"
+                        className="relative rounded-[4px_14px_14px_14px] border border-border bg-background/65 p-3 text-left transition-[transform,border-color,background-color] hover:border-primary/30 active:scale-[0.985] disabled:opacity-40"
                       >
-                        {previewOnly ? <LockKeyhole className="absolute right-2.5 top-2.5 h-3.5 w-3.5 text-primary" /> : null}
-                        <OutdoGlyph name={item.glyph} className="h-4 w-4 text-primary" />
-                        <p className="mt-2 text-xs font-bold">{item.label}</p>
+                        <div className="flex items-start justify-between gap-2">
+                          <OutdoGlyph name={item.glyph} className="h-4 w-4 text-primary" />
+                          <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg border border-success/30 bg-success/10 text-success" aria-hidden="true">
+                            <Plus className="h-3.5 w-3.5" strokeWidth={2.6} />
+                          </span>
+                        </div>
+                        <div className="mt-2 flex items-center gap-1.5">
+                          <p className="truncate text-xs font-bold">{item.label}</p>
+                          {previewOnly ? <LockKeyhole className="h-3 w-3 shrink-0 text-primary" /> : null}
+                        </div>
                         <p className="mt-0.5 text-[9px] text-muted-foreground">{previewOnly ? "Prévia disponível" : item.detail}</p>
                       </button>
                     );
