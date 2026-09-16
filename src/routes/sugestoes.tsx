@@ -210,10 +210,41 @@ function Sugestoes() {
           <textarea value={detail} maxLength={1500} onChange={(event) => setDetail(event.target.value)} placeholder="Conta como você usaria isso na prática." rows={4} className="w-full resize-none rounded-[3px_12px_12px_12px] border border-border bg-input px-4 py-3 text-sm leading-relaxed outline-none focus:border-primary/60" />
         </div>
 
-        <button type="button" onClick={() => { setIsPublic((value) => !value); if (isPublic) setSharePhoto(false); }} className={`mt-3 flex w-full items-center justify-between gap-3 rounded-[3px_12px_12px_12px] border p-3 text-left ${isPublic ? "border-primary/35 bg-primary/[0.06]" : "border-border bg-background/45"}`}>
-          <div className="flex items-center gap-3"><span className={`grid h-9 w-9 place-items-center rounded-[3px_10px_10px_10px] ${isPublic ? "bg-primary/10 text-primary" : "bg-secondary text-muted-foreground"}`}>{isPublic ? <Globe2 className="h-4 w-4" /> : <LockKeyhole className="h-4 w-4" />}</span><div><p className="text-xs font-semibold">{isPublic ? "Comunidade pode ver" : "Só eu + equipe Outdo"}</p><p className="mt-0.5 text-[10px] text-muted-foreground">{isPublic ? "Sua ideia entra no mural público." : "A sugestão fica privada."}</p></div></div>
-          <span className={`h-5 w-9 rounded-full p-0.5 ${isPublic ? "bg-primary" : "bg-secondary"}`}><span className={`block h-4 w-4 rounded-full transition-transform ${isPublic ? "translate-x-4 bg-primary-foreground" : "bg-muted-foreground"}`} /></span>
-        </button>
+        <div className="mt-3">
+          <p className="px-1 font-mono text-[9px] font-semibold tracking-[0.1em] text-muted-foreground uppercase">Quem pode ver?</p>
+          <div className="mt-2 grid gap-2" role="radiogroup" aria-label="Visibilidade da sugestão">
+            <button
+              type="button"
+              role="radio"
+              aria-checked={!isPublic}
+              onClick={() => {
+                setIsPublic(false);
+                setSharePhoto(false);
+              }}
+              className={`flex w-full items-center justify-between gap-3 rounded-[3px_12px_12px_12px] border p-3 text-left ${!isPublic ? "border-primary/35 bg-primary/[0.06]" : "border-border bg-background/45"}`}
+            >
+              <div className="flex items-center gap-3">
+                <span className={`grid h-9 w-9 place-items-center rounded-[3px_10px_10px_10px] ${!isPublic ? "bg-primary/10 text-primary" : "bg-secondary text-muted-foreground"}`}><LockKeyhole className="h-4 w-4" /></span>
+                <div><p className="text-xs font-semibold">Só eu + equipe Outdo</p><p className="mt-0.5 text-[10px] text-muted-foreground">A sugestão fica privada.</p></div>
+              </div>
+              <span className={`grid h-5 w-5 shrink-0 place-items-center rounded-full border ${!isPublic ? "border-primary bg-primary text-primary-foreground" : "border-border bg-secondary"}`}>{!isPublic ? <CheckCircle2 className="h-3.5 w-3.5" /> : null}</span>
+            </button>
+
+            <button
+              type="button"
+              role="radio"
+              aria-checked={isPublic}
+              onClick={() => setIsPublic(true)}
+              className={`flex w-full items-center justify-between gap-3 rounded-[3px_12px_12px_12px] border p-3 text-left ${isPublic ? "border-primary/35 bg-primary/[0.06]" : "border-border bg-background/45"}`}
+            >
+              <div className="flex items-center gap-3">
+                <span className={`grid h-9 w-9 place-items-center rounded-[3px_10px_10px_10px] ${isPublic ? "bg-primary/10 text-primary" : "bg-secondary text-muted-foreground"}`}><Globe2 className="h-4 w-4" /></span>
+                <div><p className="text-xs font-semibold">Comunidade</p><p className="mt-0.5 text-[10px] text-muted-foreground">Sua ideia aparece no mural público.</p></div>
+              </div>
+              <span className={`grid h-5 w-5 shrink-0 place-items-center rounded-full border ${isPublic ? "border-primary bg-primary text-primary-foreground" : "border-border bg-secondary"}`}>{isPublic ? <CheckCircle2 className="h-3.5 w-3.5" /> : null}</span>
+            </button>
+          </div>
+        </div>
 
         {isPublic ? (
           <button
