@@ -793,7 +793,7 @@ function Financas() {
         <div className="mt-4"><CashDonut income={entrou} expense={saiu} available={livre} /></div>
       </section>
 
-      <section className="mt-6">
+      <section className="card-surface mt-6 p-4">
         <div className="flex items-end justify-between gap-3">
           <div>
             <p className="outdo-eyebrow">CONTAS</p>
@@ -806,19 +806,19 @@ function Financas() {
           ) : null}
         </div>
 
-        <div className="mt-3 grid grid-cols-2 gap-2">
-          <div className="card-surface p-3">
+        <div className="mt-4 grid grid-cols-2 gap-2">
+          <div className="rounded-xl border border-border bg-background/45 p-3">
             <p className="text-[9px] text-muted-foreground">Total do mês</p>
             <p className="mt-1 text-sm font-bold">{currency(totalBills)}</p>
           </div>
-          <div className="card-surface p-3">
+          <div className="rounded-xl border border-border bg-background/45 p-3">
             <p className="text-[9px] text-muted-foreground">Em aberto · {openBills.length} {openBills.length === 1 ? "conta" : "contas"}</p>
             <p className="mt-1 text-sm font-bold text-destructive">{currency(openBillsValue)}</p>
           </div>
         </div>
 
         {billFormOpen && !locked ? (
-          <div className="card-surface mt-3 space-y-3 p-4">
+          <div className="mt-3 space-y-3 rounded-xl border border-border bg-background/55 p-4">
             <div className="flex items-center justify-between">
               <p className="text-sm font-bold">{editingBillId ? "Editar conta" : "Nova conta"}</p>
               <button type="button" aria-label="Fechar" onClick={() => { resetBillForm(); setBillFormOpen(false); }} className="grid h-8 w-8 place-items-center rounded-lg text-muted-foreground"><X className="h-4 w-4" /></button>
@@ -843,7 +843,7 @@ function Financas() {
         ) : null}
 
         {orderedBills.length ? (
-          <ul className="card-surface mt-3 overflow-hidden">
+          <ul className="mt-3 overflow-hidden rounded-xl border border-border bg-background/45">
             {orderedBills.map((bill, index) => {
               const paid = bill.paidMonths?.includes(currentMonthKey) ?? false;
               return (
@@ -871,7 +871,7 @@ function Financas() {
             })}
           </ul>
         ) : (
-          <div className="card-surface mt-3 grid place-items-center px-4 py-8 text-center">
+          <div className="mt-3 grid place-items-center rounded-xl border border-border bg-background/45 px-4 py-8 text-center">
             <ReceiptText className="h-5 w-5 text-primary" />
             <p className="mt-2 text-sm font-semibold">Nenhuma conta cadastrada.</p>
             <p className="mt-1 text-xs text-muted-foreground">Cadastre internet, academia, fatura e outras contas que se repetem.</p>
@@ -879,7 +879,7 @@ function Financas() {
         )}
       </section>
 
-      <section className="mt-6">
+      <section className="card-surface mt-6 p-4">
         <div className="flex items-end justify-between gap-3">
           <div>
             <p className="outdo-eyebrow">GASTOS</p>
@@ -888,7 +888,7 @@ function Financas() {
           <span className="text-[10px] text-muted-foreground">{gastos.length} registros</span>
         </div>
 
-        <div className="card-surface mt-3 overflow-hidden">
+        <div className="mt-4 overflow-hidden rounded-xl border border-border bg-background/45">
           <div className="border-b border-border p-4">
             <p className="text-[10px] text-muted-foreground">Total gasto no mês</p>
             <p className="mt-1 font-display text-2xl font-extrabold text-destructive">{currency(saiu)}</p>
@@ -995,16 +995,28 @@ function Financas() {
         </section>
       ) : null}
 
-      {entradasEReservas.length ? (
-        <section className="mt-6">
+      <section className="card-surface mt-6 p-4">
           <div className="flex items-end justify-between gap-3">
             <div>
               <p className="outdo-eyebrow">ENTRADAS</p>
-              <h2 className="mt-1 font-display text-lg font-extrabold">Renda e reservas</h2>
+              <h2 className="mt-1 font-display text-lg font-extrabold">Rendas e reservas</h2>
             </div>
-            <span className="text-xs font-bold text-success">{currency(entrou)}</span>
+            <CreditCard className="h-5 w-5 text-primary" />
           </div>
-          <ul className="card-surface mt-3 overflow-hidden">
+
+          <div className="mt-4 grid grid-cols-2 gap-2">
+            <div className="rounded-xl border border-border bg-background/45 p-3">
+              <p className="text-[9px] text-muted-foreground">Entradas no mês</p>
+              <p className="mt-1 text-sm font-bold text-success">{currency(entrou)}</p>
+            </div>
+            <div className="rounded-xl border border-border bg-background/45 p-3">
+              <p className="text-[9px] text-muted-foreground">Em reservas</p>
+              <p className="mt-1 text-sm font-bold text-warning">{currency(reservado)}</p>
+            </div>
+          </div>
+
+          {entradasEReservas.length ? (
+          <ul className="mt-3 overflow-hidden rounded-xl border border-border bg-background/45">
             {entradasEReservas.map((tx, index) => (
               <li key={tx.id} className={index ? "border-t border-border" : ""}>
                 <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-3">
@@ -1037,8 +1049,14 @@ function Financas() {
               </li>
             ))}
           </ul>
+          ) : (
+            <div className="mt-3 grid place-items-center rounded-xl border border-border bg-background/45 px-4 py-8 text-center">
+              <CreditCard className="h-5 w-5 text-primary" />
+              <p className="mt-2 text-sm font-semibold">Nenhuma renda ou reserva registrada.</p>
+              <p className="mt-1 text-xs text-muted-foreground">Registre pelo chat ou use o lançamento manual.</p>
+            </div>
+          )}
         </section>
-      ) : null}
 
       <section className="mt-6">
         <div className="flex items-end justify-between gap-3">
@@ -1080,3 +1098,4 @@ function Financas() {
     </Screen>
   );
 }
+
