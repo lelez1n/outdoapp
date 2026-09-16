@@ -36,6 +36,15 @@ const REGIONAL_ALIASES: Record<string, string> = {
   cacetinho: "pao frances",
   "pao de sal": "pao frances",
   "pao careca": "pao frances",
+  guisado: "carne bovina",
+  "carne moida": "carne bovina",
+  "carne moida bovina": "carne bovina",
+};
+
+const REGIONAL_ALIAS_HINTS: Record<string, string> = {
+  guisado: "carne bovina — escolha o corte/preparo mais próximo",
+  "carne moida": "carne bovina — o corte usado muda os macros",
+  "carne moida bovina": "carne bovina — o corte usado muda os macros",
 };
 
 const SEARCH_ALIASES: Record<string, string> = {
@@ -65,6 +74,7 @@ export function canonicalFoodQuery(value: string) {
 
 export function regionalAliasHint(value: string) {
   const normalized = normalizeFoodText(value);
+  if (REGIONAL_ALIAS_HINTS[normalized]) return REGIONAL_ALIAS_HINTS[normalized];
   const canonical = REGIONAL_ALIASES[normalized];
   return canonical && canonical !== normalized ? canonical : null;
 }
@@ -198,6 +208,7 @@ function foodSearchScore(food: TacoFoodSummary, rawQuery: string) {
     const offal = ["bucho", "figado", "lingua", "miolo", "rim", "rabo"];
     if (commonCuts.some((term) => searchable.includes(term))) score += 18;
     if (offal.some((term) => searchable.includes(term))) score -= 35;
+    if (prep === "cozido" || prep === "refogado") score += 14;
   }
 
   if (query === "frango" || query === "peito de frango") {
