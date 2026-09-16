@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
-import { Archive, Plus, Save } from "lucide-react";
+import { Archive, Pencil, Plus, Save, Trash2, X } from "lucide-react";
 import { EmptyState, Screen, ScreenHeader, Segmented } from "@/components/Screen";
 import { todayKey, uid, useStored } from "@/lib/store";
 
@@ -48,22 +48,59 @@ function formatValue(value: number, unit: string) {
   return `${value.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} ${unit}`;
 }
 
+const emptyForm = () => ({ title: "", target: "100", unit: "%", due: todayKey() });
+
 function Metas() {
   const [goals, setGoals] = useStored<Goal[]>("goals", []);
   const [tab, setTab] = useState<"ativas" | "arquivadas">("ativas");
   const [open, setOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [progressDraft, setProgressDraft] = useState<Record<string, string>>({});
-  const [form, setForm] = useState({ title: "", target: "100", unit: "%", due: todayKey() });
+  const [form, setForm] = useState(emptyForm);
 
   const list = goals.filter((goal) => tab === "ativas" ? !goal.archived : goal.archived);
   const selectedUnit = useMemo(() => UNITS.find((option) => option.value === form.unit) ?? UNITS[0], [form.unit]);
+
+  const startCreate = () => {
+    setEditingId(null);
+    setForm(emptyForm());
+    setOpen(true);
+  };
+
+  const startEdit = (goal: Goal) => {
+    setEditingId(goal.id);
+    setForm({
+      title: goal.title,
+      target: String(goal.target).replace(".", ","),
+      unit: goal.unit,
+      due: goal.due,
+    });
+    setOpen(true);
+  };
+
+  const closeForm = () => {
+    setOpen(false);
+    setEditingId(null);
+    setForm(emptyForm());
+  };
+
+  const removeGoal = (goal: Goal) => {
+    if (!window.confirm(`Excluir a meta “${goal.title}”?`)) return;
+    setGoals((prev) => prev.filter((item) => item.id !== goal.id));
+    setProgressDraft((prev) => {
+      const next = { ...prev };
+      delete next[goal.id];
+      return next;
+    });
+  };
 
   const saveProgress = (goal: Goal) => {
     const raw = progressDraft[goal.id] ?? String(goal.current);
     const parsed = Number(raw.replace(",", "."));
     if (!Number.isFinite(parsed) || parsed < 0) return;
-    setGoals((prev) => prev.map((item) => item.id === goal.id ? { ...item, current: Math.min(item.target, parsed) } : item));
-    setProgressDraft((prev) => ({ ...prev, [goal.id]: String(Math.min(goal.target, parsed)) }));
+    const nextValue = Math.min(goal.target, parsed);
+    setGoals((prev) => prev.map((item) => item.id === goal.id ? { ...item, current: nextValue } : item));
+    setProgressDraft((prev) => ({ ...prev, [goal.id]: String(nextValue) }));
   };
 
   return (
@@ -72,7 +109,7 @@ function Metas() {
         title="Metas"
         subtitle="Defina o alvo, escolha como medir e acompanhe o que já avançou."
         action={
-          <button type="button" onClick={() => setOpen((value) => !value)} className="flex items-center gap-2 rounded-xl bg-secondary px-4 py-3 text-sm font-medium">
+          <button type="button" onClick={startCreate} className="flex items-center gap-2 rounded-xl bg-secondary px-4 py-3 text-sm font-medium">
             <Plus className="h-4 w-4" /> Nova meta
           </button>
         }
@@ -94,14 +131,28 @@ function Metas() {
             if (!form.title.trim()) return;
             const target = Number(form.target.replace(",", "."));
             if (!Number.isFinite(target) || target <= 0) return;
-            setGoals((prev) => [
-              ...prev,
-              { id: uid(), title: form.title.trim(), target, current: 0, unit: form.unit, due: form.due, archived: false },
-            ]);
-            setForm({ title: "", target: "100", unit: "%", due: todayKey() });
-            setOpen(false);
+
+            if (editingId) {
+              setGoals((prev) => prev.map((goal) => goal.id === editingId
+                ? { ...goal, title: form.title.trim(), target, unit: form.unit, due: form.due, current: Math.min(goal.current, target) }
+                : goal));
+            } else {
+              setGoals((prev) => [
+                ...prev,
+                { id: uid(), title: form.title.trim(), target, current: 0, unit: form.unit, due: form.due, archived: false },
+              ]);
+            }
+            closeForm();
           }}
         >
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <p className="outdo-eyebrow">{editingId ? "AJUSTAR META" : "NOVA META"}</p>
+              <h2 className="mt-1 font-display text-lg font-extrabold">{editingId ? "Editar meta" : "Defina seu próximo alvo"}</h2>
+            </div>
+            <button type="button" onClick={closeForm} aria-label="Fechar" className="grid h-9 w-9 place-items-center rounded-xl bg-secondary text-muted-foreground"><X className="h-4 w-4" /></button>
+          </div>
+
           <div>
             <label className="text-[10px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">O que você quer alcançar?</label>
             <input
@@ -141,7 +192,7 @@ function Metas() {
             </div>
           </div>
 
-          <button type="submit" className="outdo-primary-button w-full rounded-xl py-3 text-sm">Criar meta</button>
+          <button type="submit" className="outdo-primary-button w-full rounded-xl py-3 text-sm">{editingId ? "Salvar alterações" : "Criar meta"}</button>
         </form>
       ) : null}
 
@@ -149,7 +200,7 @@ function Metas() {
         <EmptyState
           message={tab === "ativas" ? "Nenhuma meta ainda. Crie uma e acompanhe o progresso por um número que faça sentido para você." : "Nada arquivado ainda."}
           actionLabel={tab === "ativas" ? "Criar primeira meta" : ""}
-          onAction={tab === "ativas" ? () => setOpen(true) : undefined}
+          onAction={tab === "ativas" ? startCreate : undefined}
         />
       ) : (
         <ul className="mt-5 space-y-3">
@@ -163,7 +214,11 @@ function Metas() {
                     <p className="truncate font-semibold">{goal.title}</p>
                     <p className="mt-1 text-xs text-muted-foreground">Prazo {goal.due.split("-").reverse().join("/")}</p>
                   </div>
-                  <span className="shrink-0 font-display text-lg font-bold">{pct}%</span>
+                  <div className="flex items-center gap-1">
+                    <span className="mr-1 shrink-0 font-display text-lg font-bold">{pct}%</span>
+                    <button type="button" onClick={() => startEdit(goal)} aria-label={`Editar ${goal.title}`} className="grid h-8 w-8 place-items-center rounded-lg text-muted-foreground hover:bg-secondary hover:text-foreground"><Pencil className="h-3.5 w-3.5" /></button>
+                    <button type="button" onClick={() => removeGoal(goal)} aria-label={`Excluir ${goal.title}`} className="grid h-8 w-8 place-items-center rounded-lg text-muted-foreground hover:bg-secondary hover:text-destructive"><Trash2 className="h-3.5 w-3.5" /></button>
+                  </div>
                 </div>
 
                 <div className="mt-3 h-2 overflow-hidden rounded-full bg-secondary">
