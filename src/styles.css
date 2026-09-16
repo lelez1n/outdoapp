@@ -168,6 +168,20 @@
   ::selection { background: color-mix(in oklab, var(--color-primary) 42%, transparent); color: var(--color-foreground); }
 }
 
+/* iOS Safari zooms the viewport when a focused form control renders below 16px.
+   Keep controls at a 16px minimum on iPhone/iPad while allowing the rest of
+   the interface to follow the user's Outdo font-size preference. */
+@supports (-webkit-touch-callout: none) {
+  @media (max-width: 900px) {
+    input,
+    textarea,
+    select,
+    [contenteditable="true"] {
+      font-size: max(16px, 1rem) !important;
+    }
+  }
+}
+
 #outdo-access-shield {
   position: fixed;
   inset: 0;
@@ -219,7 +233,7 @@
   overflow: hidden;
   background: linear-gradient(115deg, color-mix(in oklab, var(--color-primary) 9%, var(--color-card)), var(--color-card) 52%);
   border: 1px solid color-mix(in oklab, var(--color-primary) 36%, var(--color-border));
-  border-radius: 5px 22px 22px 22px;
+  border-radius: 5px 22px 22px 18px;
   box-shadow: 0 8px 22px rgba(0, 0, 0, 0.14);
 }
 
@@ -362,7 +376,7 @@ a[href*="lovable.dev"][style*="position:fixed"] {
   select[aria-label^="Hora em que"],
   select[aria-label^="Minutos em que"] {
     padding-right: 0.85rem !important;
-    font-size: 15px !important;
+    font-size: 16px !important;
   }
 }
 
