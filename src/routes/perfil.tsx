@@ -68,7 +68,6 @@ function Perfil() {
   const [accentColor, setAccentColor] = useStored("accentColor", DEFAULT_ACCENT);
   const [fontScaleStep, setFontScaleStep] = useStored<number>("fontScaleStep", 0);
   const [appLanguage, setAppLanguage] = useStored("appLanguage", "pt-BR");
-  const [notif, setNotif] = useStored("notif", false);
   const [showInstall, setShowInstall] = useState(false);
   const safeFontScaleStep = clampFontScaleStep(fontScaleStep);
 
@@ -324,17 +323,9 @@ function Perfil() {
           <span className="grid h-10 w-10 place-items-center rounded-xl bg-secondary text-muted-foreground"><Bell className="h-4 w-4" /></span>
           <div>
             <p className="text-sm font-semibold">Notificações</p>
-            <p className="mt-0.5 text-[10px] text-muted-foreground">Lembretes e respostas às suas sugestões.</p>
+            <p className="mt-0.5 text-[10px] text-muted-foreground">O push real ainda está em preparação.</p>
           </div>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={notif}
-            onClick={() => setNotif(!notif)}
-            className={`h-7 w-12 rounded-full p-1 transition-colors duration-100 ${notif ? "bg-primary" : "bg-secondary"}`}
-          >
-            <span className={`block h-5 w-5 rounded-full transition-transform duration-100 ${notif ? "translate-x-5 bg-primary-foreground" : "bg-muted-foreground"}`} />
-          </button>
+          <span className="rounded-full border border-border bg-secondary px-2.5 py-1 font-mono text-[8px] font-semibold tracking-[0.08em] text-muted-foreground">EM BREVE</span>
         </div>
       </section>
 
