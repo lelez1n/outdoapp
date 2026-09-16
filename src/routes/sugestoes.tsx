@@ -247,21 +247,39 @@ function Sugestoes() {
         </div>
 
         {isPublic ? (
-          <button
-            type="button"
-            disabled={!profilePhoto}
-            onClick={() => setSharePhoto((value) => !value)}
-            className={`mt-2 flex w-full items-center justify-between gap-3 rounded-[3px_12px_12px_12px] border p-3 text-left disabled:opacity-45 ${sharePhoto ? "border-primary/25 bg-primary/[0.04]" : "border-border bg-background/35"}`}
-          >
-            <div className="flex items-center gap-3">
-              <span className="grid h-9 w-9 place-items-center rounded-xl bg-secondary text-muted-foreground"><ImageIcon className="h-4 w-4" /></span>
-              <div>
-                <p className="text-xs font-semibold">{sharePhoto ? "Mostrar minha foto" : "Publicar sem foto"}</p>
-                <p className="mt-0.5 text-[10px] text-muted-foreground">{profilePhoto ? "Seu nome não é exibido no mural." : "Adicione uma foto no Perfil para usar esta opção."}</p>
-              </div>
+          <div className="mt-3">
+            <p className="px-1 font-mono text-[9px] font-semibold tracking-[0.1em] text-muted-foreground uppercase">Como publicar?</p>
+            <div className="mt-2 grid gap-2" role="radiogroup" aria-label="Uso da foto no mural">
+              <button
+                type="button"
+                role="radio"
+                aria-checked={!sharePhoto}
+                onClick={() => setSharePhoto(false)}
+                className={`flex w-full items-center justify-between gap-3 rounded-[3px_12px_12px_12px] border p-3 text-left ${!sharePhoto ? "border-primary/35 bg-primary/[0.06]" : "border-border bg-background/45"}`}
+              >
+                <div className="flex items-center gap-3">
+                  <span className={`grid h-9 w-9 place-items-center rounded-[3px_10px_10px_10px] ${!sharePhoto ? "bg-primary/10 text-primary" : "bg-secondary text-muted-foreground"}`}><UserRound className="h-4 w-4" /></span>
+                  <div><p className="text-xs font-semibold">Publicar sem foto</p><p className="mt-0.5 text-[10px] text-muted-foreground">Seu nome e sua foto não aparecem no mural.</p></div>
+                </div>
+                <span className={`grid h-5 w-5 shrink-0 place-items-center rounded-full border ${!sharePhoto ? "border-primary bg-primary text-primary-foreground" : "border-border bg-secondary"}`}>{!sharePhoto ? <CheckCircle2 className="h-3.5 w-3.5" /> : null}</span>
+              </button>
+
+              <button
+                type="button"
+                role="radio"
+                aria-checked={sharePhoto}
+                disabled={!profilePhoto}
+                onClick={() => setSharePhoto(true)}
+                className={`flex w-full items-center justify-between gap-3 rounded-[3px_12px_12px_12px] border p-3 text-left disabled:cursor-not-allowed disabled:opacity-45 ${sharePhoto ? "border-primary/35 bg-primary/[0.06]" : "border-border bg-background/45"}`}
+              >
+                <div className="flex items-center gap-3">
+                  <span className={`grid h-9 w-9 place-items-center rounded-[3px_10px_10px_10px] ${sharePhoto ? "bg-primary/10 text-primary" : "bg-secondary text-muted-foreground"}`}><ImageIcon className="h-4 w-4" /></span>
+                  <div><p className="text-xs font-semibold">Publicar com foto</p><p className="mt-0.5 text-[10px] text-muted-foreground">{profilePhoto ? "Usa a foto do seu Perfil, sem exibir seu nome." : "Adicione uma foto no Perfil para escolher esta opção."}</p></div>
+                </div>
+                <span className={`grid h-5 w-5 shrink-0 place-items-center rounded-full border ${sharePhoto ? "border-primary bg-primary text-primary-foreground" : "border-border bg-secondary"}`}>{sharePhoto ? <CheckCircle2 className="h-3.5 w-3.5" /> : null}</span>
+              </button>
             </div>
-            <span className={`h-5 w-9 rounded-full p-0.5 ${sharePhoto ? "bg-primary" : "bg-secondary"}`}><span className={`block h-4 w-4 rounded-full transition-transform ${sharePhoto ? "translate-x-4 bg-primary-foreground" : "bg-muted-foreground"}`} /></span>
-          </button>
+          </div>
         ) : null}
 
         <button type="button" onClick={() => void submit()} disabled={!title.trim() || !detail.trim() || submitting} className="outdo-primary-button mt-3 flex w-full items-center justify-center gap-2 py-3.5 disabled:cursor-not-allowed disabled:opacity-40">
