@@ -89,11 +89,11 @@ function Habitos() {
     <Screen>
       <ScreenHeader eyebrow="HOME / EXECUTION" title="Home" />
 
-      <section className="gold-card mt-5 px-4 py-5 sm:px-5">
+      <section className="gold-card mt-5 px-3.5 py-4 min-[390px]:px-4 min-[390px]:py-5 sm:px-5">
         <div className="flex flex-col items-center text-center">
           <p className="outdo-eyebrow">SEQUÊNCIA / HOJE</p>
           <div
-            className="relative mt-4 grid h-44 w-44 place-items-center rounded-full p-[8px] sm:h-48 sm:w-48"
+            className="relative mt-4 grid h-40 w-40 place-items-center rounded-full p-[7px] min-[390px]:h-44 min-[390px]:w-44 min-[390px]:p-[8px] sm:h-48 sm:w-48"
             style={{
               background: `conic-gradient(var(--color-primary) ${completion}%, color-mix(in oklab, var(--color-secondary) 88%, transparent) ${completion}% 100%)`,
             }}
@@ -101,24 +101,24 @@ function Habitos() {
           >
             <div className="grid h-full w-full place-items-center rounded-full border border-border bg-background text-center shadow-[inset_0_0_28px_rgba(0,0,0,0.08)]">
               <div>
-                <p className="font-display text-6xl font-extrabold leading-none tabular-nums">{streak}</p>
-                <p className="mt-1 text-[10px] font-semibold tracking-[0.08em] text-muted-foreground uppercase">
+                <p className="font-display text-5xl font-extrabold leading-none tabular-nums min-[390px]:text-6xl">{streak}</p>
+                <p className="mt-1 text-[9px] font-semibold tracking-[0.07em] text-muted-foreground uppercase min-[390px]:text-[10px] min-[390px]:tracking-[0.08em]">
                   {streak === 1 ? "dia em sequência" : "dias em sequência"}
                 </p>
-                <span className="mt-3 inline-flex rounded-full border border-primary/20 bg-primary/[0.06] px-3 py-1 text-[10px] font-bold text-primary">
+                <span className="mt-2.5 inline-flex rounded-full border border-primary/20 bg-primary/[0.06] px-2.5 py-1 text-[9px] font-bold text-primary min-[390px]:mt-3 min-[390px]:px-3 min-[390px]:text-[10px]">
                   {doneToday.length}/{habits.length} hábitos hoje
                 </span>
               </div>
             </div>
           </div>
 
-          <div className="mt-4 flex items-center gap-2 text-[10px] text-muted-foreground">
+          <div className="mt-3.5 flex items-center gap-2 text-[9px] text-muted-foreground min-[390px]:mt-4 min-[390px]:text-[10px]">
             <span>{completion}% do dia</span>
             <span className="h-1 w-1 rounded-full bg-primary/60" />
             <span>{completion === 100 ? "dia fechado" : `${Math.max(0, habits.length - doneToday.length)} restantes`}</span>
           </div>
 
-          <p className="mt-4 max-w-sm border-t border-border/70 px-3 pt-4 text-xs leading-relaxed text-muted-foreground">
+          <p className="mt-3.5 max-w-sm border-t border-border/70 px-2 pt-3.5 text-[11px] leading-relaxed text-muted-foreground min-[390px]:mt-4 min-[390px]:px-3 min-[390px]:pt-4 min-[390px]:text-xs">
             “{quoteOfDay()}”
           </p>
         </div>
