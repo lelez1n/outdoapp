@@ -33,6 +33,20 @@ type PlateItem = {
 
 type BodyProfile = { sex: string; age: number; height: number; weight: number; level: string };
 
+type ActivityLevel = {
+  value: string;
+  label: string;
+  description: string;
+};
+
+const ACTIVITY_LEVELS: ActivityLevel[] = [
+  { value: "1.2", label: "Sedentário", description: "Pouco ou nenhum exercício na semana; rotina majoritariamente sentada." },
+  { value: "1.375", label: "Leve", description: "Exercício leve em torno de 1 a 3 dias por semana." },
+  { value: "1.55", label: "Moderado", description: "Treinos ou atividade física moderada cerca de 3 a 5 dias por semana." },
+  { value: "1.725", label: "Intenso", description: "Exercício intenso em torno de 6 a 7 dias por semana." },
+  { value: "1.9", label: "Muito intenso", description: "Treino pesado quase todos os dias, esporte competitivo ou trabalho físico muito exigente." },
+];
+
 function round1(value: number) {
   return Math.round(value * 10) / 10;
 }
@@ -80,6 +94,7 @@ export function DietTab() {
     ? 10 * body.weight + 6.25 * body.height - 5 * body.age + 5
     : 10 * body.weight + 6.25 * body.height - 5 * body.age - 161;
   const tdee = bmr * Number(body.level);
+  const activityLevel = ACTIVITY_LEVELS.find((item) => item.value === body.level) ?? ACTIVITY_LEVELS[2];
 
   const plateTotals = useMemo(
     () => plate.reduce(
@@ -290,7 +305,7 @@ export function DietTab() {
                   void runSearch();
                 }
               }}
-              placeholder="Ex: arroz, aipim, frango..."
+              placeholder="Ex: arroz, aipim, frango, guisado..."
               className="min-w-0 flex-1 rounded-xl border border-border bg-input px-4 py-3 text-sm outline-none focus:border-primary/60"
             />
             <button
@@ -305,7 +320,7 @@ export function DietTab() {
           </div>
 
           {aliasHint ? (
-            <p className="mt-2 text-[10px] text-muted-foreground">
+            <p className="mt-2 text-[10px] leading-relaxed text-muted-foreground">
               Entendi <strong className="text-foreground">{query}</strong> como <strong className="text-foreground">{aliasHint}</strong>.
             </p>
           ) : null}
@@ -508,7 +523,10 @@ export function DietTab() {
       </section>
 
       <section className="card-surface mt-5 p-4">
-        <h2 className="font-display text-lg font-extrabold">Gasto diário</h2>
+        <div>
+          <h2 className="font-display text-lg font-extrabold">Gasto diário estimado</h2>
+          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">Use seus dados e seu nível de atividade para estimar quantas calorias você gasta em um dia comum.</p>
+        </div>
         <div className="mt-4 grid grid-cols-2 gap-2">
           <label className="text-[10px] text-muted-foreground">
             Sexo
@@ -518,21 +536,24 @@ export function DietTab() {
             </select>
           </label>
           <label className="text-[10px] text-muted-foreground">Idade<input type="number" value={body.age} onChange={(event) => setBody({ ...body, age: Number(event.target.value) })} className="mt-1 w-full rounded-xl bg-input px-3 py-3 text-sm outline-none" /></label>
-          <label className="text-[10px] text-muted-foreground">Altura<input type="number" value={body.height} onChange={(event) => setBody({ ...body, height: Number(event.target.value) })} className="mt-1 w-full rounded-xl bg-input px-3 py-3 text-sm outline-none" /></label>
-          <label className="text-[10px] text-muted-foreground">Peso<input type="number" value={body.weight} onChange={(event) => setBody({ ...body, weight: Number(event.target.value) })} className="mt-1 w-full rounded-xl bg-input px-3 py-3 text-sm outline-none" /></label>
+          <label className="text-[10px] text-muted-foreground">Altura (cm)<input type="number" value={body.height} onChange={(event) => setBody({ ...body, height: Number(event.target.value) })} className="mt-1 w-full rounded-xl bg-input px-3 py-3 text-sm outline-none" /></label>
+          <label className="text-[10px] text-muted-foreground">Peso (kg)<input type="number" value={body.weight} onChange={(event) => setBody({ ...body, weight: Number(event.target.value) })} className="mt-1 w-full rounded-xl bg-input px-3 py-3 text-sm outline-none" /></label>
         </div>
-        <label className="mt-2 block text-[10px] text-muted-foreground">
-          Nível
+        <label className="mt-3 block text-[10px] text-muted-foreground">
+          Nível de atividade
           <select value={body.level} onChange={(event) => setBody({ ...body, level: event.target.value })} className="mt-1 w-full rounded-xl bg-input px-3 py-3 text-sm text-foreground outline-none">
-            <option value="1.2">Sedentário</option>
-            <option value="1.375">Leve</option>
-            <option value="1.55">Moderado</option>
-            <option value="1.725">Intenso</option>
-            <option value="1.9">Atleta</option>
+            {ACTIVITY_LEVELS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
           </select>
         </label>
+        <div className="mt-2 rounded-xl border border-border bg-secondary/45 px-3 py-3">
+          <p className="text-[10px] font-bold text-foreground">{activityLevel.label}</p>
+          <p className="mt-1 text-[10px] leading-relaxed text-muted-foreground">{activityLevel.description}</p>
+        </div>
         <div className="mt-4 flex items-center justify-between border-t border-border pt-4">
-          <span className="text-xs text-muted-foreground">Gasto estimado</span>
+          <div>
+            <span className="text-xs text-muted-foreground">Gasto estimado</span>
+            <p className="mt-0.5 text-[9px] text-muted-foreground">Estimativa, não diagnóstico clínico.</p>
+          </div>
           <span className="font-display text-xl font-extrabold">{Math.round(tdee)} kcal</span>
         </div>
       </section>
