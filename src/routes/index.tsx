@@ -112,7 +112,7 @@ function Habitos() {
         <div className="flex flex-col items-center text-center">
           <p className="outdo-eyebrow">SEQUÊNCIA / HOJE</p>
           <div
-            className="relative mt-4 grid h-40 w-40 place-items-center rounded-full p-[7px] min-[390px]:h-44 min-[390px]:w-44 min-[390px]:p-[8px] sm:h-48 sm:w-48"
+            className="relative mt-4 grid h-44 w-44 place-items-center rounded-full p-[7px] min-[390px]:h-48 min-[390px]:w-48 min-[390px]:p-[8px] sm:h-52 sm:w-52"
             style={{
               background: `conic-gradient(var(--color-primary) ${completion}%, color-mix(in oklab, var(--color-secondary) 88%, transparent) ${completion}% 100%)`,
             }}
@@ -124,7 +124,7 @@ function Habitos() {
                 <p className="mt-1 text-[9px] font-semibold tracking-[0.07em] text-muted-foreground uppercase min-[390px]:text-[10px] min-[390px]:tracking-[0.08em]">
                   {streak === 1 ? "dia em sequência" : "dias em sequência"}
                 </p>
-                <span className="mt-2.5 inline-flex rounded-full border border-primary/20 bg-primary/[0.06] px-2.5 py-1 text-[9px] font-bold text-primary min-[390px]:mt-3 min-[390px]:px-3 min-[390px]:text-[10px]">
+                <span className="mt-2.5 inline-flex whitespace-nowrap rounded-full border border-primary/20 bg-primary/[0.06] px-3 py-1 text-[9px] font-bold text-primary min-[390px]:mt-3 min-[390px]:px-3.5 min-[390px]:text-[10px]">
                   {doneToday.length}/{habits.length} hábitos hoje
                 </span>
               </div>
