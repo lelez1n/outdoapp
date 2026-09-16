@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Camera, Check, LoaderCircle, Plus, Search, Trash2, Utensils, X } from "lucide-react";
+import { Camera, Check, ChevronDown, LoaderCircle, Plus, Search, Trash2, Utensils, X } from "lucide-react";
 import { WEEKDAYS, addDays, startOfWeek, todayKey, uid, useStored } from "@/lib/store";
 import {
   loadTacoFood,
@@ -17,6 +17,7 @@ type Meal = {
   id: string;
   day?: number;
   date?: string;
+  mealType?: string;
   name: string;
   protein: number;
   carbs: number;
@@ -47,6 +48,8 @@ const ACTIVITY_LEVELS: ActivityLevel[] = [
   { value: "1.9", label: "Muito intenso", description: "Treino pesado quase todos os dias, esporte competitivo ou trabalho físico muito exigente." },
 ];
 
+const MEAL_TYPES = ["Café da manhã", "Almoço", "Café da tarde", "Jantar", "Ceia", "Outra"] as const;
+
 function round1(value: number) {
   return Math.round(value * 10) / 10;
 }
@@ -59,6 +62,8 @@ export function DietTab() {
   const [meals, setMeals, mealsLoaded] = useStored<Meal[]>("meals", []);
   const [day, setDay] = useState(() => (new Date().getDay() + 6) % 7);
   const [builderOpen, setBuilderOpen] = useState(false);
+  const [tdeeOpen, setTdeeOpen] = useState(false);
+  const [mealType, setMealType] = useState<string>("Almoço");
   const [body, setBody] = useStored<BodyProfile>("body", { sex: "m", age: 25, height: 170, weight: 70, level: "1.55" });
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<TacoFoodSummary[]>([]);
@@ -85,6 +90,19 @@ export function DietTab() {
   }, [mealsLoaded, meals, setMeals]);
 
   const dayMeals = meals.filter((meal) => meal.date === selectedDateKey || (!meal.date && meal.day === day));
+  const groupedMeals = useMemo(() => {
+    const groups = new Map<string, Meal[]>();
+    dayMeals.forEach((meal) => {
+      const group = meal.mealType || "Refeição";
+      groups.set(group, [...(groups.get(group) ?? []), meal]);
+    });
+    return Array.from(groups.entries()).sort(([a], [b]) => {
+      const ai = MEAL_TYPES.indexOf(a as (typeof MEAL_TYPES)[number]);
+      const bi = MEAL_TYPES.indexOf(b as (typeof MEAL_TYPES)[number]);
+      return (ai === -1 ? 99 : ai) - (bi === -1 ? 99 : bi);
+    });
+  }, [dayMeals]);
+
   const totals = dayMeals.reduce(
     (acc, meal) => ({ protein: acc.protein + meal.protein, carbs: acc.carbs + meal.carbs, fat: acc.fat + meal.fat }),
     { protein: 0, carbs: 0, fat: 0 },
@@ -206,6 +224,7 @@ export function DietTab() {
         id: uid(),
         day,
         date: selectedDateKey,
+        mealType,
         name: names.length <= 3 ? names.join(" + ") : `Prato com ${names.length} alimentos`,
         protein: round1(plateTotals.protein),
         carbs: round1(plateTotals.carbs),
@@ -242,7 +261,7 @@ export function DietTab() {
       <section className="gold-card mt-5 p-4">
         <div className="flex items-center justify-between gap-3">
           <div>
-            <p className="text-[10px] text-muted-foreground">Dia</p>
+            <p className="text-[10px] text-muted-foreground">Dieta do dia</p>
             <h2 className="mt-1 font-display text-xl font-extrabold">{WEEKDAYS[day]} · {shortDate(selectedDate)}</h2>
           </div>
           <Utensils className="h-5 w-5 text-primary" />
@@ -253,7 +272,7 @@ export function DietTab() {
             onClick={() => setBuilderOpen((value) => !value)}
             className="flex items-center justify-center gap-2 rounded-xl border border-primary/30 bg-primary/[0.055] py-3 text-xs font-semibold text-primary"
           >
-            <Plus className="h-4 w-4" /> Montar prato
+            <Plus className="h-4 w-4" /> Montar refeição
           </button>
           <button
             type="button"
@@ -273,20 +292,19 @@ export function DietTab() {
         <section className="card-surface mt-3 p-4">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <p className="outdo-eyebrow">PRATO / MACROS</p>
+              <p className="outdo-eyebrow">NOVA REFEIÇÃO</p>
               <h3 className="mt-1 font-display text-lg font-extrabold">Monte o que você comeu</h3>
-              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                Busque o alimento, confira o preparo e informe a quantidade em gramas.
-              </p>
+              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">Escolha a refeição, adicione os alimentos e informe as gramas.</p>
             </div>
-            <button
-              type="button"
-              onClick={() => setBuilderOpen(false)}
-              className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-secondary text-muted-foreground"
-              aria-label="Fechar montagem do prato"
-            >
-              <X className="h-4 w-4" />
-            </button>
+            <button type="button" onClick={() => setBuilderOpen(false)} className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-secondary text-muted-foreground" aria-label="Fechar montagem da refeição"><X className="h-4 w-4" /></button>
+          </div>
+
+          <div className="no-scrollbar mt-4 flex gap-2 overflow-x-auto pb-1">
+            {MEAL_TYPES.map((type) => (
+              <button key={type} type="button" onClick={() => setMealType(type)} className={`shrink-0 rounded-full border px-3 py-2 text-[10px] font-semibold ${mealType === type ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background text-muted-foreground"}`}>
+                {type}
+              </button>
+            ))}
           </div>
 
           <div className="mt-4 flex gap-2">
@@ -308,32 +326,17 @@ export function DietTab() {
               placeholder="Ex: arroz, aipim, frango, guisado..."
               className="min-w-0 flex-1 rounded-xl border border-border bg-input px-4 py-3 text-sm outline-none focus:border-primary/60"
             />
-            <button
-              type="button"
-              onClick={() => void runSearch()}
-              disabled={searching || !query.trim()}
-              className="outdo-primary-button grid h-12 w-12 shrink-0 place-items-center rounded-xl disabled:opacity-50"
-              aria-label="Buscar alimento"
-            >
+            <button type="button" onClick={() => void runSearch()} disabled={searching || !query.trim()} className="outdo-primary-button grid h-12 w-12 shrink-0 place-items-center rounded-xl disabled:opacity-50" aria-label="Buscar alimento">
               {searching ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
             </button>
           </div>
 
-          {aliasHint ? (
-            <p className="mt-2 text-[10px] leading-relaxed text-muted-foreground">
-              Entendi <strong className="text-foreground">{query}</strong> como <strong className="text-foreground">{aliasHint}</strong>.
-            </p>
-          ) : null}
+          {aliasHint ? <p className="mt-2 text-[10px] leading-relaxed text-muted-foreground">Entendi <strong className="text-foreground">{query}</strong> como <strong className="text-foreground">{aliasHint}</strong>.</p> : null}
 
           {results.length ? (
             <div className="mt-3 max-h-60 space-y-1.5 overflow-y-auto rounded-xl border border-border bg-background/40 p-2">
               {results.map((food) => (
-                <button
-                  key={food.id}
-                  type="button"
-                  onClick={() => void chooseFood(food)}
-                  className="w-full rounded-lg px-3 py-2.5 text-left transition-colors hover:bg-secondary"
-                >
+                <button key={food.id} type="button" onClick={() => void chooseFood(food)} className="w-full rounded-lg px-3 py-2.5 text-left transition-colors hover:bg-secondary">
                   <p className="text-xs font-semibold">{food.description}</p>
                   <p className="mt-0.5 text-[9px] text-muted-foreground">{food.category || "Tabela TACO"}</p>
                 </button>
@@ -341,11 +344,7 @@ export function DietTab() {
             </div>
           ) : null}
 
-          {loadingFood ? (
-            <div className="mt-3 flex items-center gap-2 rounded-xl bg-secondary px-3 py-3 text-xs text-muted-foreground">
-              <LoaderCircle className="h-4 w-4 animate-spin" /> Carregando alimento...
-            </div>
-          ) : null}
+          {loadingFood ? <div className="mt-3 flex items-center gap-2 rounded-xl bg-secondary px-3 py-3 text-xs text-muted-foreground"><LoaderCircle className="h-4 w-4 animate-spin" /> Carregando alimento...</div> : null}
 
           {searchError ? (
             <div className="mt-3 rounded-xl border border-warning/25 bg-warning/[0.07] p-3">
@@ -363,34 +362,18 @@ export function DietTab() {
                 <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">Como foi preparado?</p>
                 <div className="mt-2 flex flex-wrap gap-2">
                   {variants.length ? variants.map((variant) => (
-                    <button
-                      key={variant.id}
-                      type="button"
-                      onClick={() => void chooseVariant(variant)}
-                      className={`rounded-full border px-3 py-2 text-[10px] font-semibold ${variant.id === selected.id ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background text-muted-foreground"}`}
-                    >
+                    <button key={variant.id} type="button" onClick={() => void chooseVariant(variant)} className={`rounded-full border px-3 py-2 text-[10px] font-semibold ${variant.id === selected.id ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background text-muted-foreground"}`}>
                       {preparationLabel(variant.preparation)}
                     </button>
-                  )) : (
-                    <span className="rounded-full border border-border bg-background px-3 py-2 text-[10px] font-semibold text-muted-foreground">
-                      {preparationLabel(selected.preparation)}
-                    </span>
-                  )}
+                  )) : <span className="rounded-full border border-border bg-background px-3 py-2 text-[10px] font-semibold text-muted-foreground">{preparationLabel(selected.preparation)}</span>}
                 </div>
-                <p className="mt-2 text-[9px] leading-relaxed text-muted-foreground">
-                  Só mostramos preparos que têm dado nutricional disponível para esse alimento. Assim o Outdo não inventa macros.
-                </p>
+                <p className="mt-2 text-[9px] leading-relaxed text-muted-foreground">Só mostramos preparos com dado nutricional disponível para esse alimento. Assim o Outdo não inventa macros.</p>
               </div>
 
               <label className="mt-4 block text-[10px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">
                 Quantidade
                 <div className="mt-2 flex items-center gap-2">
-                  <input
-                    value={grams}
-                    onChange={(event) => setGrams(event.target.value)}
-                    inputMode="decimal"
-                    className="min-w-0 flex-1 rounded-xl border border-border bg-input px-4 py-3 text-sm text-foreground outline-none focus:border-primary/60"
-                  />
+                  <input value={grams} onChange={(event) => setGrams(event.target.value)} inputMode="decimal" className="min-w-0 flex-1 rounded-xl border border-border bg-input px-4 py-3 text-sm text-foreground outline-none focus:border-primary/60" />
                   <span className="text-xs font-bold text-muted-foreground">gramas</span>
                 </div>
               </label>
@@ -404,68 +387,32 @@ export function DietTab() {
                 </div>
               ) : null}
 
-              <button type="button" onClick={addFoodToPlate} className="outdo-primary-button mt-3 w-full rounded-xl py-3 text-sm">
-                Adicionar alimento ao prato
-              </button>
+              <button type="button" onClick={addFoodToPlate} className="outdo-primary-button mt-3 w-full rounded-xl py-3 text-sm">Adicionar alimento</button>
             </div>
           ) : null}
 
           {plate.length ? (
             <div className="mt-5">
               <div className="flex items-end justify-between gap-3">
-                <div>
-                  <p className="outdo-eyebrow">SEU PRATO</p>
-                  <h4 className="mt-1 font-display text-base font-extrabold">{plate.length} {plate.length === 1 ? "alimento" : "alimentos"}</h4>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPlate([]);
-                    setCalculated(false);
-                  }}
-                  className="text-[10px] font-semibold text-muted-foreground"
-                >
-                  Limpar
-                </button>
+                <div><p className="outdo-eyebrow">{mealType}</p><h4 className="mt-1 font-display text-base font-extrabold">{plate.length} {plate.length === 1 ? "alimento" : "alimentos"}</h4></div>
+                <button type="button" onClick={() => { setPlate([]); setCalculated(false); }} className="text-[10px] font-semibold text-muted-foreground">Limpar</button>
               </div>
 
               <div className="mt-3 space-y-2">
                 {plate.map((item) => (
                   <div key={item.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-xl border border-border bg-background/45 px-3.5 py-3">
-                    <div className="min-w-0">
-                      <p className="truncate text-xs font-bold">{item.name}</p>
-                      <p className="mt-0.5 text-[9px] text-muted-foreground">{item.grams} g · {item.preparation}</p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setPlate((prev) => prev.filter((entry) => entry.id !== item.id));
-                        setCalculated(false);
-                      }}
-                      className="grid h-8 w-8 place-items-center rounded-lg text-muted-foreground hover:text-destructive"
-                      aria-label={`Remover ${item.name}`}
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
+                    <div className="min-w-0"><p className="truncate text-xs font-bold">{item.name}</p><p className="mt-0.5 text-[9px] text-muted-foreground">{item.grams} g · {item.preparation}</p></div>
+                    <button type="button" onClick={() => { setPlate((prev) => prev.filter((entry) => entry.id !== item.id)); setCalculated(false); }} className="grid h-8 w-8 place-items-center rounded-lg text-muted-foreground hover:text-destructive" aria-label={`Remover ${item.name}`}><Trash2 className="h-4 w-4" /></button>
                   </div>
                 ))}
               </div>
 
-              <button
-                type="button"
-                onClick={() => setCalculated(true)}
-                className="outdo-primary-button mt-3 w-full rounded-xl py-3 text-sm"
-              >
-                Calcular macros
-              </button>
+              <button type="button" onClick={() => setCalculated(true)} className="outdo-primary-button mt-3 w-full rounded-xl py-3 text-sm">Calcular macros</button>
 
               {calculated ? (
                 <div className="mt-3 rounded-2xl border border-primary/25 bg-primary/[0.055] p-4">
                   <div className="flex items-end justify-between gap-3">
-                    <div>
-                      <p className="text-[10px] text-muted-foreground">Estimativa do prato</p>
-                      <p className="mt-1 font-display text-2xl font-extrabold">{Math.round(plateTotals.calories)} kcal</p>
-                    </div>
+                    <div><p className="text-[10px] text-muted-foreground">Estimativa da refeição</p><p className="mt-1 font-display text-2xl font-extrabold">{Math.round(plateTotals.calories)} kcal</p></div>
                     <Check className="h-5 w-5 text-primary" />
                   </div>
                   <div className="mt-3 grid grid-cols-3 gap-2">
@@ -473,89 +420,76 @@ export function DietTab() {
                     <Macro label="Carbo" value={plateTotals.carbs} />
                     <Macro label="Gordura" value={plateTotals.fat} />
                   </div>
-                  <button type="button" onClick={registerPlate} className="mt-3 w-full rounded-xl border border-primary/30 bg-background py-3 text-sm font-bold text-primary">
-                    Registrar na dieta
-                  </button>
+                  <button type="button" onClick={registerPlate} className="mt-3 w-full rounded-xl border border-primary/30 bg-background py-3 text-sm font-bold text-primary">Salvar em {mealType.toLowerCase()}</button>
                 </div>
               ) : null}
             </div>
           ) : null}
 
-          {registered ? (
-            <div className="mt-3 flex items-center gap-2 rounded-xl border border-success/25 bg-success/[0.07] px-3 py-3 text-xs font-semibold text-success">
-              <Check className="h-4 w-4" /> Refeição registrada em {shortDate(selectedDate)}.
-            </div>
-          ) : null}
+          {registered ? <div className="mt-3 flex items-center gap-2 rounded-xl border border-success/25 bg-success/[0.07] px-3 py-3 text-xs font-semibold text-success"><Check className="h-4 w-4" /> Refeição salva em {shortDate(selectedDate)}.</div> : null}
 
-          <p className="mt-4 text-[9px] leading-relaxed text-muted-foreground">
-            Fonte nutricional: TACO/NEPA-Unicamp. Os valores são calculados proporcionalmente às gramas informadas. Marcas, receitas e quantidade real de óleo podem alterar o resultado.
-          </p>
+          <p className="mt-4 text-[9px] leading-relaxed text-muted-foreground">Fonte nutricional: TACO/NEPA-Unicamp. Os valores são calculados proporcionalmente às gramas informadas. Marcas, receitas e quantidade real de óleo podem alterar o resultado.</p>
         </section>
       ) : null}
 
-      <div className="mt-4 space-y-2">
-        {dayMeals.map((meal) => (
-          <div key={meal.id} className="card-surface grid grid-cols-[1fr_auto] items-center gap-3 p-4">
-            <div>
-              <p className="text-sm font-bold">{meal.name}</p>
-              <p className="mt-1 text-[9px] text-muted-foreground">P {round1(meal.protein)}g · C {round1(meal.carbs)}g · G {round1(meal.fat)}g</p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setMeals((prev) => prev.filter((item) => item.id !== meal.id))}
-              className="text-muted-foreground"
-              aria-label={`Remover ${meal.name}`}
-            >
-              <Trash2 className="h-4 w-4" />
-            </button>
+      <section className="mt-4">
+        <div className="flex items-end justify-between gap-3 px-1">
+          <div><p className="outdo-eyebrow">REFEIÇÕES</p><h3 className="mt-1 font-display text-lg font-extrabold">Sua dieta de {WEEKDAYS[day].toLowerCase()}</h3></div>
+          <span className="text-[10px] text-muted-foreground">{dayMeals.length} {dayMeals.length === 1 ? "refeição" : "refeições"}</span>
+        </div>
+
+        {groupedMeals.length ? (
+          <div className="mt-3 space-y-3">
+            {groupedMeals.map(([group, entries]) => (
+              <div key={group} className="card-surface overflow-hidden">
+                <div className="border-b border-border px-4 py-3"><p className="text-xs font-bold">{group}</p></div>
+                {entries.map((meal, index) => (
+                  <div key={meal.id} className={`grid grid-cols-[1fr_auto] items-center gap-3 px-4 py-3 ${index ? "border-t border-border" : ""}`}>
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold">{meal.name}</p>
+                      <p className="mt-1 text-[9px] text-muted-foreground">P {round1(meal.protein)}g · C {round1(meal.carbs)}g · G {round1(meal.fat)}g</p>
+                    </div>
+                    <button type="button" onClick={() => setMeals((prev) => prev.filter((item) => item.id !== meal.id))} className="grid h-8 w-8 place-items-center rounded-lg text-muted-foreground hover:text-destructive" aria-label={`Remover ${meal.name}`}><Trash2 className="h-4 w-4" /></button>
+                  </div>
+                ))}
+              </div>
+            ))}
           </div>
-        ))}
-      </div>
+        ) : <div className="card-surface mt-3 px-4 py-8 text-center text-xs text-muted-foreground">Nenhuma refeição salva para este dia.</div>}
+      </section>
 
       <section className="card-surface mt-4 p-4">
         <div className="flex items-end justify-between gap-3">
-          <div>
-            <p className="text-[10px] text-muted-foreground">Total do dia</p>
-            <p className="mt-1 font-display text-2xl font-extrabold">{Math.round(kcal)} kcal</p>
-          </div>
+          <div><p className="text-[10px] text-muted-foreground">Total do dia</p><p className="mt-1 font-display text-2xl font-extrabold">{Math.round(kcal)} kcal</p></div>
           <p className="text-[9px] text-muted-foreground">P {round1(totals.protein)}g · C {round1(totals.carbs)}g · G {round1(totals.fat)}g</p>
         </div>
       </section>
 
-      <section className="card-surface mt-5 p-4">
-        <div>
-          <h2 className="font-display text-lg font-extrabold">Gasto diário estimado</h2>
-          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">Use seus dados e seu nível de atividade para estimar quantas calorias você gasta em um dia comum.</p>
-        </div>
-        <div className="mt-4 grid grid-cols-2 gap-2">
-          <label className="text-[10px] text-muted-foreground">
-            Sexo
-            <select value={body.sex} onChange={(event) => setBody({ ...body, sex: event.target.value })} className="mt-1 w-full rounded-xl bg-input px-3 py-3 text-sm text-foreground outline-none">
-              <option value="m">Masculino</option>
-              <option value="f">Feminino</option>
-            </select>
-          </label>
-          <label className="text-[10px] text-muted-foreground">Idade<input type="number" value={body.age} onChange={(event) => setBody({ ...body, age: Number(event.target.value) })} className="mt-1 w-full rounded-xl bg-input px-3 py-3 text-sm outline-none" /></label>
-          <label className="text-[10px] text-muted-foreground">Altura (cm)<input type="number" value={body.height} onChange={(event) => setBody({ ...body, height: Number(event.target.value) })} className="mt-1 w-full rounded-xl bg-input px-3 py-3 text-sm outline-none" /></label>
-          <label className="text-[10px] text-muted-foreground">Peso (kg)<input type="number" value={body.weight} onChange={(event) => setBody({ ...body, weight: Number(event.target.value) })} className="mt-1 w-full rounded-xl bg-input px-3 py-3 text-sm outline-none" /></label>
-        </div>
-        <label className="mt-3 block text-[10px] text-muted-foreground">
-          Nível de atividade
-          <select value={body.level} onChange={(event) => setBody({ ...body, level: event.target.value })} className="mt-1 w-full rounded-xl bg-input px-3 py-3 text-sm text-foreground outline-none">
-            {ACTIVITY_LEVELS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
-          </select>
-        </label>
-        <div className="mt-2 rounded-xl border border-border bg-secondary/45 px-3 py-3">
-          <p className="text-[10px] font-bold text-foreground">{activityLevel.label}</p>
-          <p className="mt-1 text-[10px] leading-relaxed text-muted-foreground">{activityLevel.description}</p>
-        </div>
-        <div className="mt-4 flex items-center justify-between border-t border-border pt-4">
+      <section className="card-surface mt-5 overflow-hidden">
+        <button type="button" onClick={() => setTdeeOpen((value) => !value)} className="flex w-full items-center justify-between gap-3 p-4 text-left">
           <div>
-            <span className="text-xs text-muted-foreground">Gasto estimado</span>
-            <p className="mt-0.5 text-[9px] text-muted-foreground">Estimativa, não diagnóstico clínico.</p>
+            <h2 className="font-display text-lg font-extrabold">Gasto diário estimado</h2>
+            <p className="mt-1 text-xs text-muted-foreground">Calcule uma estimativa com seus dados e nível de atividade.</p>
           </div>
-          <span className="font-display text-xl font-extrabold">{Math.round(tdee)} kcal</span>
-        </div>
+          <ChevronDown className={`h-5 w-5 shrink-0 text-muted-foreground transition-transform ${tdeeOpen ? "rotate-180" : ""}`} />
+        </button>
+
+        {tdeeOpen ? (
+          <div className="border-t border-border p-4">
+            <div className="grid grid-cols-2 gap-2">
+              <label className="text-[10px] text-muted-foreground">Sexo<select value={body.sex} onChange={(event) => setBody({ ...body, sex: event.target.value })} className="mt-1 w-full rounded-xl bg-input px-3 py-3 text-sm text-foreground outline-none"><option value="m">Masculino</option><option value="f">Feminino</option></select></label>
+              <label className="text-[10px] text-muted-foreground">Idade<input type="number" value={body.age} onChange={(event) => setBody({ ...body, age: Number(event.target.value) })} className="mt-1 w-full rounded-xl bg-input px-3 py-3 text-sm outline-none" /></label>
+              <label className="text-[10px] text-muted-foreground">Altura (cm)<input type="number" value={body.height} onChange={(event) => setBody({ ...body, height: Number(event.target.value) })} className="mt-1 w-full rounded-xl bg-input px-3 py-3 text-sm outline-none" /></label>
+              <label className="text-[10px] text-muted-foreground">Peso (kg)<input type="number" value={body.weight} onChange={(event) => setBody({ ...body, weight: Number(event.target.value) })} className="mt-1 w-full rounded-xl bg-input px-3 py-3 text-sm outline-none" /></label>
+            </div>
+            <label className="mt-3 block text-[10px] text-muted-foreground">Nível de atividade<select value={body.level} onChange={(event) => setBody({ ...body, level: event.target.value })} className="mt-1 w-full rounded-xl bg-input px-3 py-3 text-sm text-foreground outline-none">{ACTIVITY_LEVELS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label>
+            <div className="mt-2 rounded-xl border border-border bg-secondary/45 px-3 py-3"><p className="text-[10px] font-bold text-foreground">{activityLevel.label}</p><p className="mt-1 text-[10px] leading-relaxed text-muted-foreground">{activityLevel.description}</p></div>
+            <div className="mt-4 flex items-center justify-between border-t border-border pt-4">
+              <div><span className="text-xs text-muted-foreground">Gasto estimado</span><p className="mt-0.5 text-[9px] text-muted-foreground">Estimativa, não diagnóstico clínico.</p></div>
+              <span className="font-display text-xl font-extrabold">{Math.round(tdee)} kcal</span>
+            </div>
+          </div>
+        ) : null}
       </section>
     </>
   );
