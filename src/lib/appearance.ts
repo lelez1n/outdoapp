@@ -1,8 +1,8 @@
 export type AppearanceMode = "dark" | "light" | "system";
 
 export const DEFAULT_ACCENT = "#D4AF37";
-export const FONT_SCALE_MIN = -6;
-export const FONT_SCALE_MAX = 6;
+export const FONT_SCALE_MIN = -10;
+export const FONT_SCALE_MAX = 10;
 export const FONT_SCALE_STEP = 0.015;
 
 export const ACCENT_PRESETS = [
