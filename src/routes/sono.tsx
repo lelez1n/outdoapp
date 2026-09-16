@@ -93,13 +93,15 @@ function Time24Field({
 }) {
   const [hour = "00", minute = "00"] = value.split(":");
 
+  const timeSelectClass = "w-full min-w-0 appearance-none rounded-xl border border-border/80 bg-secondary/75 !bg-none !px-0 py-2 text-center font-sans text-base font-semibold tabular-nums outline-none transition-colors [text-align-last:center] focus:border-primary/60 min-[390px]:py-2.5 min-[390px]:text-lg";
+
   return (
-    <div className="mt-2 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-1">
+    <div className="mt-2 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-1.5">
       <select
         aria-label={hourLabel}
         value={hour}
         onChange={(event) => onChange(`${event.target.value}:${minute}`)}
-        className="min-w-0 appearance-none rounded-xl border border-border/80 bg-secondary/75 px-1.5 py-2 text-center font-sans text-base font-semibold tabular-nums outline-none transition-colors !pr-5 bg-[position:right_0.3rem_center] bg-[length:0.7rem_0.7rem] focus:border-primary/60 min-[390px]:px-2 min-[390px]:py-2.5 min-[390px]:text-lg min-[390px]:!pr-6"
+        className={timeSelectClass}
       >
         {HOURS.map((item) => (
           <option key={item} value={item}>{item}</option>
@@ -110,7 +112,7 @@ function Time24Field({
         aria-label={minuteLabel}
         value={minute}
         onChange={(event) => onChange(`${hour}:${event.target.value}`)}
-        className="min-w-0 appearance-none rounded-xl border border-border/80 bg-secondary/75 px-1.5 py-2 text-center font-sans text-base font-semibold tabular-nums outline-none transition-colors !pr-5 bg-[position:right_0.3rem_center] bg-[length:0.7rem_0.7rem] focus:border-primary/60 min-[390px]:px-2 min-[390px]:py-2.5 min-[390px]:text-lg min-[390px]:!pr-6"
+        className={timeSelectClass}
       >
         {MINUTES.map((item) => (
           <option key={item} value={item}>{item}</option>
