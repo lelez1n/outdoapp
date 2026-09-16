@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
-import { Check, ChevronLeft, ChevronRight, Plus, Trash2 } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Pencil, Plus, Trash2, X } from "lucide-react";
 import { Screen, ScreenHeader, Segmented } from "@/components/Screen";
 import { OutdoGlyph, habitGlyphFromName } from "@/components/OutdoBrand";
 import { WeeklyLineChart } from "@/components/WeeklyLineChart";
@@ -50,6 +50,8 @@ function Habitos() {
   const [view, setView] = useState<"hoje" | "semana">("hoje");
   const [weekOffset, setWeekOffset] = useState(0);
   const [novo, setNovo] = useState("");
+  const [editingHabitId, setEditingHabitId] = useState<string | null>(null);
+  const [editingHabitName, setEditingHabitName] = useState("");
 
   const today = todayKey();
   const doneToday = log[today] ?? [];
@@ -84,6 +86,23 @@ function Habitos() {
       const done = prev[today] ?? [];
       return { ...prev, [today]: done.includes(id) ? done.filter((item) => item !== id) : [...done, id] };
     });
+
+  const beginHabitEdit = (habit: Habit) => {
+    setEditingHabitId(habit.id);
+    setEditingHabitName(habit.name);
+  };
+
+  const cancelHabitEdit = () => {
+    setEditingHabitId(null);
+    setEditingHabitName("");
+  };
+
+  const saveHabitEdit = () => {
+    const nextName = editingHabitName.trim();
+    if (!editingHabitId || !nextName) return;
+    setHabits((prev) => prev.map((habit) => habit.id === editingHabitId ? { ...habit, name: nextName } : habit));
+    cancelHabitEdit();
+  };
 
   return (
     <Screen>
@@ -137,8 +156,9 @@ function Habitos() {
 
           {habits.map((habit, index) => {
             const done = doneToday.includes(habit.id);
+            const editing = editingHabitId === habit.id;
             return (
-              <div key={habit.id} className={`card-surface flex items-center gap-3 px-3.5 py-3 transition-colors duration-100 ${done ? "border-primary/28 bg-primary/[0.04]" : ""}`}>
+              <div key={habit.id} className={`card-surface flex items-center gap-2.5 px-3.5 py-3 transition-colors duration-100 ${done ? "border-primary/28 bg-primary/[0.04]" : ""}`}>
                 <button
                   type="button"
                   onClick={() => toggle(habit.id)}
@@ -152,7 +172,45 @@ function Habitos() {
                   {done ? <Check className="h-4 w-4" strokeWidth={3.2} /> : <span className="text-[9px] font-bold">{index + 1}</span>}
                 </button>
                 <div className="outdo-glyph-box h-8 w-8 shrink-0 text-primary"><OutdoGlyph name={habitGlyphFromName(habit.name)} className="h-3.5 w-3.5" /></div>
-                <span className={`min-w-0 flex-1 truncate text-sm ${done ? "text-muted-foreground line-through" : "font-semibold"}`}>{habit.name}</span>
+
+                {editing ? (
+                  <form
+                    className="flex min-w-0 flex-1 items-center gap-1.5"
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      saveHabitEdit();
+                    }}
+                  >
+                    <input
+                      autoFocus
+                      value={editingHabitName}
+                      onChange={(event) => setEditingHabitName(event.target.value)}
+                      onKeyDown={(event) => {
+                        if (event.key === "Escape") cancelHabitEdit();
+                      }}
+                      aria-label={`Editar ${habit.name}`}
+                      className="min-w-0 flex-1 rounded-lg border border-primary/35 bg-input px-2.5 py-2 text-sm font-semibold outline-none focus:border-primary/70"
+                    />
+                    <button
+                      type="submit"
+                      aria-label="Salvar hábito"
+                      className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-primary/30 bg-primary/10 text-primary active:scale-95"
+                    >
+                      <Check className="h-3.5 w-3.5" strokeWidth={2.8} />
+                    </button>
+                  </form>
+                ) : (
+                  <span className={`min-w-0 flex-1 truncate text-sm ${done ? "text-muted-foreground line-through" : "font-semibold"}`}>{habit.name}</span>
+                )}
+
+                <button
+                  type="button"
+                  aria-label={editing ? "Cancelar edição" : `Editar ${habit.name}`}
+                  onClick={() => editing ? cancelHabitEdit() : beginHabitEdit(habit)}
+                  className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-secondary hover:text-primary active:scale-95"
+                >
+                  {editing ? <X className="h-3.5 w-3.5" /> : <Pencil className="h-3.5 w-3.5" />}
+                </button>
                 <button type="button" aria-label="Remover hábito" onClick={() => setHabits((prev) => prev.filter((item) => item.id !== habit.id))} className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-secondary hover:text-destructive active:scale-95"><Trash2 className="h-3.5 w-3.5" /></button>
               </div>
             );
