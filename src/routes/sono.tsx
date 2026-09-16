@@ -80,6 +80,36 @@ function sleepSignal(entry?: SleepEntry) {
   return { color: "#43C776", label: "bem" };
 }
 
+function TimeValueSelect({
+  value,
+  items,
+  label,
+  onChange,
+}: {
+  value: string;
+  items: string[];
+  label: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <div className="relative h-10 min-w-0 overflow-hidden rounded-xl border border-border/80 bg-secondary/75 transition-colors focus-within:border-primary/60 min-[390px]:h-11">
+      <span className="pointer-events-none absolute inset-0 grid place-items-center text-center font-sans text-base font-semibold tabular-nums text-foreground min-[390px]:text-lg">
+        {value}
+      </span>
+      <select
+        aria-label={label}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        className="absolute inset-0 h-full w-full cursor-pointer appearance-none border-0 bg-transparent opacity-0 outline-none"
+      >
+        {items.map((item) => (
+          <option key={item} value={item}>{item}</option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
 function Time24Field({
   value,
   onChange,
@@ -93,31 +123,21 @@ function Time24Field({
 }) {
   const [hour = "00", minute = "00"] = value.split(":");
 
-  const timeSelectClass = "w-full min-w-0 appearance-none rounded-xl border border-border/80 bg-secondary/75 !bg-none !px-0 py-2 text-center font-sans text-base font-semibold tabular-nums outline-none transition-colors [text-align-last:center] focus:border-primary/60 min-[390px]:py-2.5 min-[390px]:text-lg";
-
   return (
     <div className="mt-2 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-1.5">
-      <select
-        aria-label={hourLabel}
+      <TimeValueSelect
         value={hour}
-        onChange={(event) => onChange(`${event.target.value}:${minute}`)}
-        className={timeSelectClass}
-      >
-        {HOURS.map((item) => (
-          <option key={item} value={item}>{item}</option>
-        ))}
-      </select>
+        items={HOURS}
+        label={hourLabel}
+        onChange={(nextHour) => onChange(`${nextHour}:${minute}`)}
+      />
       <span className="font-sans text-base font-bold text-muted-foreground min-[390px]:text-lg">:</span>
-      <select
-        aria-label={minuteLabel}
+      <TimeValueSelect
         value={minute}
-        onChange={(event) => onChange(`${hour}:${event.target.value}`)}
-        className={timeSelectClass}
-      >
-        {MINUTES.map((item) => (
-          <option key={item} value={item}>{item}</option>
-        ))}
-      </select>
+        items={MINUTES}
+        label={minuteLabel}
+        onChange={(nextMinute) => onChange(`${hour}:${nextMinute}`)}
+      />
     </div>
   );
 }
@@ -129,12 +149,20 @@ function Sono() {
   const [quality, setQuality] = useState<Quality>("Mais ou menos");
   const [saved, setSaved] = useState(false);
   const [deleteNotice, setDeleteNotice] = useState(false);
+  const [showIosFontHint, setShowIosFontHint] = useState(false);
 
   const today = todayKey();
   const minutes = useMemo(() => sleepMinutes(bedtime, wake), [bedtime, wake]);
   const automaticQuality = durationSignal(minutes);
   const weekStart = startOfWeek();
   const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
+
+  useEffect(() => {
+    if (typeof navigator === "undefined") return;
+    const ua = navigator.userAgent;
+    const isiOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    setShowIosFontHint(isiOS);
+  }, []);
 
   useEffect(() => {
     if (!loaded) return;
@@ -229,6 +257,12 @@ function Sono() {
             />
           </div>
         </div>
+
+        {showIosFontHint ? (
+          <p className="mt-2 px-1 text-center text-[8px] leading-relaxed text-muted-foreground/75 min-[390px]:text-[9px]">
+            No iPhone, se algum texto ficar apertado, ajuste em Perfil → Tamanho do texto.
+          </p>
+        ) : null}
 
         <div className="mt-4 flex items-center justify-between gap-2 rounded-2xl border border-border bg-background/45 px-3 py-3 min-[390px]:gap-3 min-[390px]:px-3.5">
           <div className="min-w-0">
