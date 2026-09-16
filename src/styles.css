@@ -219,7 +219,7 @@
   overflow: hidden;
   background: linear-gradient(115deg, color-mix(in oklab, var(--color-primary) 9%, var(--color-card)), var(--color-card) 52%);
   border: 1px solid color-mix(in oklab, var(--color-primary) 36%, var(--color-border));
-  border-radius: 5px 22px 22px 22px;
+  border-radius: 5px 22px 22px 18px;
   box-shadow: 0 8px 22px rgba(0, 0, 0, 0.14);
 }
 
@@ -300,6 +300,70 @@ a[href*="lovable.dev"][style*="position:fixed"] {
   display: none !important;
   visibility: hidden !important;
   pointer-events: none !important;
+}
+
+/* iPhone/Safari: keep the approved layout, but make narrow screens breathe.
+   Previous breakpoints switched back to the larger layout at 390px; modern
+   iPhones are commonly 390–430 CSS px wide, so the compact version never
+   actually applied on those devices. */
+@media (max-width: 430px) {
+  [aria-label*="dos hábitos concluídos hoje"] {
+    width: 9.25rem !important;
+    height: 9.25rem !important;
+    padding: 6px !important;
+  }
+
+  [aria-label*="dos hábitos concluídos hoje"] > div > div > p:first-child {
+    font-size: 2.75rem !important;
+    line-height: 1 !important;
+  }
+
+  [aria-label*="dos hábitos concluídos hoje"] > div > div > p:nth-child(2) {
+    margin-top: 0.2rem !important;
+    font-size: 0.5rem !important;
+    letter-spacing: 0.055em !important;
+  }
+
+  [aria-label*="dos hábitos concluídos hoje"] > div > div > span {
+    margin-top: 0.5rem !important;
+    padding: 0.2rem 0.55rem !important;
+    font-size: 0.5rem !important;
+  }
+
+  select[aria-label^="Hora em que"],
+  select[aria-label^="Minutos em que"] {
+    width: 100% !important;
+    min-width: 0 !important;
+    min-height: 40px !important;
+    padding: 0.45rem 1rem 0.45rem 0.25rem !important;
+    color: var(--color-foreground) !important;
+    -webkit-text-fill-color: var(--color-foreground) !important;
+    font-size: 16px !important;
+    line-height: 1.2 !important;
+    text-align: center !important;
+    text-align-last: center !important;
+    background-position: right 0.2rem center !important;
+    background-size: 0.58rem 0.58rem !important;
+  }
+
+  select[aria-label^="Hora em que"] option,
+  select[aria-label^="Minutos em que"] option {
+    color: #111 !important;
+    background: #fff !important;
+  }
+}
+
+@media (max-width: 370px) {
+  [aria-label*="dos hábitos concluídos hoje"] {
+    width: 8.75rem !important;
+    height: 8.75rem !important;
+  }
+
+  select[aria-label^="Hora em que"],
+  select[aria-label^="Minutos em que"] {
+    padding-right: 0.85rem !important;
+    font-size: 15px !important;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
