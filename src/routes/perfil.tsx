@@ -9,11 +9,14 @@ import {
   Lightbulb,
   LogOut,
   MessageCircle,
+  Minus,
   Monitor,
   Moon,
+  Plus,
   RefreshCw,
   Sun,
   Trophy,
+  Type,
   Users,
 } from "lucide-react";
 import { Screen, ScreenHeader } from "@/components/Screen";
@@ -24,7 +27,11 @@ import { OUTDO_COMMUNITY_URL, OUTDO_SUPPORT_URL } from "@/lib/external-links";
 import {
   ACCENT_PRESETS,
   DEFAULT_ACCENT,
+  FONT_SCALE_MAX,
+  FONT_SCALE_MIN,
   applyAppearance,
+  applyFontScale,
+  clampFontScaleStep,
   type AppearanceMode,
 } from "@/lib/appearance";
 
@@ -52,14 +59,18 @@ const LANGUAGES = [
   { id: "de", label: "Deutsch", ready: false },
 ] as const;
 
+const FONT_SCALE_LEVELS = Array.from({ length: FONT_SCALE_MAX - FONT_SCALE_MIN + 1 }, (_, index) => FONT_SCALE_MIN + index);
+
 function Perfil() {
   const [name, setName] = useStored("username", "Usuário");
   const [storedAppearanceMode, setAppearanceMode] = useStored<AppearanceMode | "black">("appearanceMode", "dark");
   const appearanceMode: AppearanceMode = storedAppearanceMode === "black" ? "dark" : storedAppearanceMode;
   const [accentColor, setAccentColor] = useStored("accentColor", DEFAULT_ACCENT);
+  const [fontScaleStep, setFontScaleStep] = useStored<number>("fontScaleStep", 0);
   const [appLanguage, setAppLanguage] = useStored("appLanguage", "pt-BR");
   const [notif, setNotif] = useStored("notif", false);
   const [showInstall, setShowInstall] = useState(false);
+  const safeFontScaleStep = clampFontScaleStep(fontScaleStep);
 
   const changeMode = (mode: AppearanceMode) => {
     setAppearanceMode(mode);
@@ -72,6 +83,18 @@ function Perfil() {
     setAccentColor(normalized);
     applyAppearance(appearanceMode, normalized);
   };
+
+  const changeFontScale = (next: number) => {
+    const safe = clampFontScaleStep(next);
+    setFontScaleStep(safe);
+    applyFontScale(safe);
+  };
+
+  const fontScaleLabel = safeFontScaleStep === 0
+    ? "Padrão"
+    : safeFontScaleStep > 0
+      ? `+${safeFontScaleStep}`
+      : String(safeFontScaleStep);
 
   return (
     <Screen>
@@ -159,6 +182,67 @@ function Perfil() {
               );
             })}
           </div>
+        </div>
+
+        <div className="mt-5 border-t border-border pt-5">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-3">
+              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-secondary text-muted-foreground"><Type className="h-4 w-4" /></span>
+              <div className="min-w-0">
+                <p className="font-mono text-[9px] tracking-[0.14em] text-muted-foreground uppercase">tamanho do texto</p>
+                <p className="mt-1 text-xs leading-relaxed text-muted-foreground">6 níveis menores, padrão e 6 maiores.</p>
+              </div>
+            </div>
+            <span className="shrink-0 rounded-full border border-primary/25 bg-primary/8 px-2.5 py-1 text-[10px] font-bold text-primary">{fontScaleLabel}</span>
+          </div>
+
+          <div className="mt-4 grid grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center gap-2.5">
+            <button
+              type="button"
+              aria-label="Diminuir tamanho do texto"
+              disabled={safeFontScaleStep <= FONT_SCALE_MIN}
+              onClick={() => changeFontScale(safeFontScaleStep - 1)}
+              className="grid h-11 w-11 place-items-center rounded-xl border border-border bg-secondary text-foreground transition-all active:scale-95 disabled:cursor-not-allowed disabled:opacity-30"
+            >
+              <Minus className="h-4 w-4" />
+            </button>
+
+            <div className="min-w-0">
+              <div className="flex items-center gap-0.5">
+                {FONT_SCALE_LEVELS.map((step) => {
+                  const active = step === safeFontScaleStep;
+                  return (
+                    <button
+                      key={step}
+                      type="button"
+                      onClick={() => changeFontScale(step)}
+                      aria-label={step === 0 ? "Usar tamanho padrão" : `Usar tamanho ${step > 0 ? `mais ${step}` : `menos ${Math.abs(step)}`}`}
+                      className="grid h-8 min-w-0 flex-1 place-items-center"
+                    >
+                      <span className={`block w-full rounded-full transition-all ${active ? "h-2 bg-primary" : step === 0 ? "h-1.5 bg-muted-foreground/60" : "h-1.5 bg-border"}`} />
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="mt-1 flex justify-between text-[8px] font-semibold text-muted-foreground">
+                <span>−6</span>
+                <span>padrão</span>
+                <span>+6</span>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              aria-label="Aumentar tamanho do texto"
+              disabled={safeFontScaleStep >= FONT_SCALE_MAX}
+              onClick={() => changeFontScale(safeFontScaleStep + 1)}
+              className="grid h-11 w-11 place-items-center rounded-xl border border-border bg-secondary text-foreground transition-all active:scale-95 disabled:cursor-not-allowed disabled:opacity-30"
+            >
+              <Plus className="h-4 w-4" />
+            </button>
+          </div>
+
+          <p className="mt-2 text-[9px] leading-relaxed text-muted-foreground">Ajusta o app inteiro de forma proporcional e fica salvo na sua conta.</p>
         </div>
       </section>
 
