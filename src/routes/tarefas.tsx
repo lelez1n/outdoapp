@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
-import { Archive, CalendarDays, Check, Pencil, Plus, Trash2, X } from "lucide-react";
+import { Archive, CalendarDays, Check, Clock3, Pencil, Plus, Trash2, X } from "lucide-react";
 import { EmptyState, Screen, ScreenHeader, Segmented } from "@/components/Screen";
 import { OutdoGlyph } from "@/components/OutdoBrand";
 import { todayKey, uid, useStored } from "@/lib/store";
@@ -15,7 +15,7 @@ export const Route = createFileRoute("/tarefas")({
   component: Tarefas,
 });
 
-type Task = { id: string; title: string; due: string; done: boolean; archived: boolean };
+type Task = { id: string; title: string; due: string; time?: string; done: boolean; archived: boolean };
 type View = "hoje" | "proximas" | "todas";
 
 function Tarefas() {
@@ -25,6 +25,7 @@ function Tarefas() {
   const [editing, setEditing] = useState<Task | null>(null);
   const [title, setTitle] = useState("");
   const [due, setDue] = useState(todayKey());
+  const [time, setTime] = useState("");
 
   const visible = useMemo(() => {
     return tasks
@@ -34,7 +35,7 @@ function Tarefas() {
         if (view === "proximas") return task.due > todayKey();
         return true;
       })
-      .sort((a, b) => a.due.localeCompare(b.due));
+      .sort((a, b) => `${a.due} ${a.time || "23:59"}`.localeCompare(`${b.due} ${b.time || "23:59"}`));
   }, [tasks, view]);
 
   const doneCount = visible.filter((task) => task.done).length;
@@ -45,6 +46,7 @@ function Tarefas() {
     setEditing(null);
     setTitle("");
     setDue(todayKey());
+    setTime("");
     setOpen(true);
   };
 
@@ -52,19 +54,26 @@ function Tarefas() {
     setEditing(task);
     setTitle(task.title);
     setDue(task.due);
+    setTime(task.time || "");
     setOpen(true);
   };
 
   const saveTask = () => {
     if (!title.trim()) return;
     if (editing) {
-      setTasks((prev) => prev.map((task) => task.id === editing.id ? { ...task, title: title.trim(), due } : task));
+      setTasks((prev) => prev.map((task) => task.id === editing.id ? { ...task, title: title.trim(), due, time: time || undefined } : task));
     } else {
-      setTasks((prev) => [...prev, { id: uid(), title: title.trim(), due, done: false, archived: false }]);
+      setTasks((prev) => [...prev, { id: uid(), title: title.trim(), due, time: time || undefined, done: false, archived: false }]);
     }
     setEditing(null);
     setTitle("");
+    setTime("");
     setOpen(false);
+  };
+
+  const taskWhen = (task: Task) => {
+    const dateLabel = task.due === todayKey() ? "Hoje" : task.due.split("-").reverse().join("/");
+    return task.time ? `${dateLabel} · ${task.time}` : dateLabel;
   };
 
   return (
@@ -78,12 +87,12 @@ function Tarefas() {
 
       <section className="card-surface mt-6 grid grid-cols-[1fr_auto] gap-4 p-4">
         <div>
-          <p className="outdo-eyebrow">NOW / STATUS</p>
+          <p className="outdo-eyebrow">AGORA</p>
           <div className="mt-2 flex items-end gap-2"><span className="font-display text-4xl font-extrabold leading-none">{doneCount}</span><span className="pb-1 text-sm text-muted-foreground">de {visible.length} concluídas</span></div>
           <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-secondary"><div className="h-full bg-primary transition-[width] duration-150" style={{ width: `${progress}%` }} /></div>
         </div>
         <div className="min-w-20 border-l border-border pl-4 text-right">
-          <p className="font-mono text-[8px] tracking-[0.1em] text-muted-foreground uppercase">overdue / atrasadas</p>
+          <p className="font-mono text-[8px] tracking-[0.1em] text-muted-foreground uppercase">atrasadas</p>
           <p className={`mt-1 font-display text-2xl font-extrabold ${overdue ? "text-destructive" : "text-foreground"}`}>{overdue}</p>
         </div>
       </section>
@@ -100,12 +109,16 @@ function Tarefas() {
         <div className="fixed inset-0 z-[90] grid place-items-center bg-background/88 p-4" onClick={() => setOpen(false)}>
           <form className="card-surface w-full max-w-md space-y-3 p-4" onClick={(event) => event.stopPropagation()} onSubmit={(event) => { event.preventDefault(); saveTask(); }}>
             <div className="flex items-center justify-between gap-3">
-              <div><p className="outdo-eyebrow">{editing ? "EDIT / TASK" : "NEW / TASK"}</p><h2 className="mt-1 font-display text-lg font-extrabold">{editing ? "Editar tarefa" : "Nova tarefa"}</h2></div>
+              <div><p className="outdo-eyebrow">{editing ? "EDITAR TAREFA" : "NOVA TAREFA"}</p><h2 className="mt-1 font-display text-lg font-extrabold">{editing ? "Editar tarefa" : "Nova tarefa"}</h2></div>
               <button type="button" onClick={() => setOpen(false)} className="grid h-9 w-9 place-items-center rounded-xl bg-secondary text-muted-foreground"><X className="h-4 w-4" /></button>
             </div>
             <div className="flex items-center gap-2 text-primary"><OutdoGlyph name="task" className="h-4 w-4" /><span className="font-mono text-[9px] font-semibold tracking-[0.12em] uppercase">defina e tire da cabeça</span></div>
             <input autoFocus value={title} onChange={(event) => setTitle(event.target.value)} placeholder="O que precisa acontecer?" className="w-full rounded-[3px_12px_12px_12px] border border-border bg-input px-4 py-3.5 text-sm outline-none transition-colors focus:border-primary/60" />
-            <label className="grid grid-cols-[auto_1fr] items-center gap-3 rounded-[3px_12px_12px_12px] border border-border bg-secondary/55 px-3 py-2.5 text-xs text-muted-foreground"><CalendarDays className="h-4 w-4 text-primary" /><input type="date" value={due} onChange={(event) => setDue(event.target.value)} className="min-w-0 bg-transparent text-foreground outline-none" /></label>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <label className="grid grid-cols-[auto_1fr] items-center gap-3 rounded-[3px_12px_12px_12px] border border-border bg-secondary/55 px-3 py-2.5 text-xs text-muted-foreground"><CalendarDays className="h-4 w-4 text-primary" /><input type="date" value={due} onChange={(event) => setDue(event.target.value)} className="min-w-0 bg-transparent text-foreground outline-none" /></label>
+              <label className="grid grid-cols-[auto_1fr] items-center gap-3 rounded-[3px_12px_12px_12px] border border-border bg-secondary/55 px-3 py-2.5 text-xs text-muted-foreground"><Clock3 className="h-4 w-4 text-primary" /><input type="time" value={time} onChange={(event) => setTime(event.target.value)} className="min-w-0 bg-transparent text-foreground outline-none" aria-label="Horário da tarefa" /></label>
+            </div>
+            <p className="text-[10px] leading-relaxed text-muted-foreground">O horário é opcional. Use quando a tarefa tiver hora marcada, como consulta, reunião ou treino.</p>
             <button type="submit" className="outdo-primary-button w-full py-3 text-sm">{editing ? "Salvar alterações" : "Adicionar à fila"}</button>
           </form>
         </div>
@@ -132,7 +145,7 @@ function Tarefas() {
               </button>
               <div className="min-w-0">
                 <p className={`truncate text-sm ${task.done ? "line-through text-muted-foreground" : "font-semibold"}`}>{task.title}</p>
-                <p className="mt-0.5 font-mono text-[8px] tracking-[0.04em] text-muted-foreground uppercase">{task.due === todayKey() ? "TODAY / VENCE HOJE" : `DUE / ${task.due.split("-").reverse().join("/")}`}</p>
+                <p className="mt-0.5 text-[9px] text-muted-foreground">{taskWhen(task)}</p>
               </div>
               <div className="flex shrink-0 items-center gap-1">
                 <button type="button" onClick={() => startEdit(task)} aria-label="Editar tarefa" className="grid h-8 w-8 place-items-center rounded-lg text-muted-foreground hover:bg-secondary hover:text-foreground"><Pencil className="h-3.5 w-3.5" /></button>
