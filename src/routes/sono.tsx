@@ -94,23 +94,23 @@ function Time24Field({
   const [hour = "00", minute = "00"] = value.split(":");
 
   return (
-    <div className="mt-2 grid grid-cols-[1fr_auto_1fr] items-center gap-1.5">
+    <div className="mt-2 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-1">
       <select
         aria-label={hourLabel}
         value={hour}
         onChange={(event) => onChange(`${event.target.value}:${minute}`)}
-        className="min-w-0 appearance-none rounded-xl border border-border/80 bg-secondary/75 px-2 py-2.5 text-center font-sans text-lg font-semibold tabular-nums outline-none transition-colors focus:border-primary/60"
+        className="min-w-0 appearance-none rounded-xl border border-border/80 bg-secondary/75 px-1.5 py-2 text-center font-sans text-base font-semibold tabular-nums outline-none transition-colors !pr-5 bg-[position:right_0.3rem_center] bg-[length:0.7rem_0.7rem] focus:border-primary/60 min-[390px]:px-2 min-[390px]:py-2.5 min-[390px]:text-lg min-[390px]:!pr-6"
       >
         {HOURS.map((item) => (
           <option key={item} value={item}>{item}</option>
         ))}
       </select>
-      <span className="font-sans text-lg font-bold text-muted-foreground">:</span>
+      <span className="font-sans text-base font-bold text-muted-foreground min-[390px]:text-lg">:</span>
       <select
         aria-label={minuteLabel}
         value={minute}
         onChange={(event) => onChange(`${hour}:${event.target.value}`)}
-        className="min-w-0 appearance-none rounded-xl border border-border/80 bg-secondary/75 px-2 py-2.5 text-center font-sans text-lg font-semibold tabular-nums outline-none transition-colors focus:border-primary/60"
+        className="min-w-0 appearance-none rounded-xl border border-border/80 bg-secondary/75 px-1.5 py-2 text-center font-sans text-base font-semibold tabular-nums outline-none transition-colors !pr-5 bg-[position:right_0.3rem_center] bg-[length:0.7rem_0.7rem] focus:border-primary/60 min-[390px]:px-2 min-[390px]:py-2.5 min-[390px]:text-lg min-[390px]:!pr-6"
       >
         {MINUTES.map((item) => (
           <option key={item} value={item}>{item}</option>
@@ -185,21 +185,21 @@ function Sono() {
     <Screen>
       <ScreenHeader eyebrow="SLEEP / RECOVERY" title="Sono" />
 
-      <section className="gold-card mt-6 p-4 sm:p-5">
-        <div className="flex items-center justify-between gap-4">
-          <div>
+      <section className="gold-card mt-6 p-3.5 min-[390px]:p-4 sm:p-5">
+        <div className="flex items-center justify-between gap-3 min-[390px]:gap-4">
+          <div className="min-w-0">
             <p className="outdo-eyebrow">NOITE DE HOJE</p>
-            <h2 className="mt-2 font-display text-3xl font-bold">{formatDuration(minutes)}</h2>
+            <h2 className="mt-2 font-display text-[1.7rem] font-bold leading-none min-[390px]:text-3xl">{formatDuration(minutes)}</h2>
           </div>
-          <div className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl border border-primary/25 bg-primary/10 text-primary">
-            <MoonStar className="h-6 w-6" />
+          <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl border border-primary/25 bg-primary/10 text-primary min-[390px]:h-14 min-[390px]:w-14">
+            <MoonStar className="h-5 w-5 min-[390px]:h-6 min-[390px]:w-6" />
           </div>
         </div>
 
-        <div className="mt-5 grid grid-cols-2 gap-2">
-          <div className="rounded-2xl border border-border bg-background/60 p-3">
-            <span className="flex items-center gap-2 text-[10px] font-semibold tracking-[0.1em] text-muted-foreground uppercase">
-              <MoonStar className="h-3.5 w-3.5" /> Deitei
+        <div className="mt-4 grid grid-cols-2 gap-1.5 min-[390px]:mt-5 min-[390px]:gap-2">
+          <div className="min-w-0 rounded-2xl border border-border bg-background/60 p-2 min-[390px]:p-3">
+            <span className="flex items-center gap-1.5 text-[9px] font-semibold tracking-[0.08em] text-muted-foreground uppercase min-[390px]:gap-2 min-[390px]:text-[10px] min-[390px]:tracking-[0.1em]">
+              <MoonStar className="h-3 w-3 min-[390px]:h-3.5 min-[390px]:w-3.5" /> Deitei
             </span>
             <Time24Field
               value={bedtime}
@@ -212,9 +212,9 @@ function Sono() {
             />
           </div>
 
-          <div className="rounded-2xl border border-border bg-background/60 p-3">
-            <span className="flex items-center gap-2 text-[10px] font-semibold tracking-[0.1em] text-muted-foreground uppercase">
-              <Sunrise className="h-3.5 w-3.5" /> Acordei
+          <div className="min-w-0 rounded-2xl border border-border bg-background/60 p-2 min-[390px]:p-3">
+            <span className="flex items-center gap-1.5 text-[9px] font-semibold tracking-[0.08em] text-muted-foreground uppercase min-[390px]:gap-2 min-[390px]:text-[10px] min-[390px]:tracking-[0.1em]">
+              <Sunrise className="h-3 w-3 min-[390px]:h-3.5 min-[390px]:w-3.5" /> Acordei
             </span>
             <Time24Field
               value={wake}
@@ -228,20 +228,20 @@ function Sono() {
           </div>
         </div>
 
-        <div className="mt-4 flex items-center justify-between gap-3 rounded-2xl border border-border bg-background/45 px-3.5 py-3">
-          <div>
-            <p className="text-[9px] font-semibold tracking-[0.1em] text-muted-foreground uppercase">Qualidade por duração</p>
+        <div className="mt-4 flex items-center justify-between gap-2 rounded-2xl border border-border bg-background/45 px-3 py-3 min-[390px]:gap-3 min-[390px]:px-3.5">
+          <div className="min-w-0">
+            <p className="text-[8px] font-semibold tracking-[0.08em] text-muted-foreground uppercase min-[390px]:text-[9px] min-[390px]:tracking-[0.1em]">Qualidade por duração</p>
             <p className="mt-1 text-sm font-bold" style={{ color: automaticQuality.color }}>{automaticQuality.label}</p>
           </div>
-          <span className="rounded-full border px-2.5 py-1 text-[9px] font-semibold" style={{ borderColor: `${automaticQuality.color}55`, color: automaticQuality.color, backgroundColor: `${automaticQuality.color}12` }}>{automaticQuality.detail}</span>
+          <span className="shrink-0 rounded-full border px-2 py-1 text-[8px] font-semibold min-[390px]:px-2.5 min-[390px]:text-[9px]" style={{ borderColor: `${automaticQuality.color}55`, color: automaticQuality.color, backgroundColor: `${automaticQuality.color}12` }}>{automaticQuality.detail}</span>
         </div>
 
         <div className="mt-4">
           <div className="flex items-end justify-between gap-3">
-            <p className="text-[10px] font-semibold tracking-[0.1em] text-muted-foreground uppercase">Como você dormiu?</p>
-            <span className="text-[9px] text-muted-foreground/70">sua percepção</span>
+            <p className="text-[9px] font-semibold tracking-[0.08em] text-muted-foreground uppercase min-[390px]:text-[10px] min-[390px]:tracking-[0.1em]">Como você dormiu?</p>
+            <span className="text-[8px] text-muted-foreground/70 min-[390px]:text-[9px]">sua percepção</span>
           </div>
-          <div className="mt-2 grid grid-cols-4 gap-1.5">
+          <div className="mt-2 grid grid-cols-4 gap-1 min-[390px]:gap-1.5">
             {qualities.map((item) => (
               <button
                 key={item.value}
@@ -250,7 +250,7 @@ function Sono() {
                   setQuality(item.value);
                   setSaved(false);
                 }}
-                className={`min-w-0 rounded-xl border px-1.5 py-2.5 text-[10px] font-semibold leading-tight transition-all ${
+                className={`min-w-0 rounded-xl border px-1 py-2.5 text-[9px] font-semibold leading-tight transition-all min-[390px]:px-1.5 min-[390px]:text-[10px] ${
                   quality === item.value
                     ? "border-primary bg-primary text-primary-foreground"
                     : "border-border bg-secondary text-muted-foreground"
