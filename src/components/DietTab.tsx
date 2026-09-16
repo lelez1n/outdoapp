@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Camera, Check, ChevronDown, LoaderCircle, Plus, Search, Trash2, Utensils, X } from "lucide-react";
+import { Camera, Check, ChevronDown, LoaderCircle, Pencil, Plus, Search, Trash2, Utensils, X } from "lucide-react";
 import { WEEKDAYS, addDays, startOfWeek, todayKey, uid, useStored } from "@/lib/store";
 import {
   loadTacoFood,
@@ -22,15 +22,16 @@ type Meal = {
   protein: number;
   carbs: number;
   fat: number;
+  items?: MealItem[];
 };
-type PlateItem = {
-  id: string;
+type MealItem = {
   foodId: number;
   name: string;
   preparation: string;
   grams: number;
   nutrition: ScaledNutrition;
 };
+type PlateItem = MealItem & { id: string };
 
 type BodyProfile = { sex: string; age: number; height: number; weight: number; level: string };
 
@@ -62,6 +63,7 @@ export function DietTab() {
   const [meals, setMeals, mealsLoaded] = useStored<Meal[]>("meals", []);
   const [day, setDay] = useState(() => (new Date().getDay() + 6) % 7);
   const [builderOpen, setBuilderOpen] = useState(false);
+  const [editingMealId, setEditingMealId] = useState<string | null>(null);
   const [tdeeOpen, setTdeeOpen] = useState(false);
   const [mealType, setMealType] = useState<string>("Almoço");
   const [body, setBody] = useStored<BodyProfile>("body", { sex: "m", age: 25, height: 170, weight: 70, level: "1.55" });
@@ -215,25 +217,102 @@ export function DietTab() {
     setSearchError("");
   };
 
+  const updatePlateGrams = (itemId: string, nextValue: string) => {
+    const nextGrams = Math.max(1, Number(nextValue.replace(",", ".")) || 1);
+    setPlate((current) => current.map((item) => {
+      if (item.id !== itemId || item.grams <= 0) return item;
+      const ratio = nextGrams / item.grams;
+      return {
+        ...item,
+        grams: nextGrams,
+        nutrition: {
+          calories: item.nutrition.calories * ratio,
+          protein: item.nutrition.protein * ratio,
+          carbs: item.nutrition.carbs * ratio,
+          fat: item.nutrition.fat * ratio,
+        },
+      };
+    }));
+    setCalculated(false);
+    setRegistered(false);
+  };
+
+  const closeBuilder = () => {
+    setBuilderOpen(false);
+    setEditingMealId(null);
+    setPlate([]);
+    setCalculated(false);
+    setRegistered(false);
+  };
+
+  const startNewMeal = () => {
+    if (builderOpen && !editingMealId) {
+      closeBuilder();
+      return;
+    }
+    setEditingMealId(null);
+    setPlate([]);
+    setCalculated(false);
+    setRegistered(false);
+    setBuilderOpen(true);
+  };
+
+  const startEditMeal = (meal: Meal) => {
+    const storedItems = meal.items?.length
+      ? meal.items
+      : [{
+          foodId: 0,
+          name: meal.name,
+          preparation: "Registro anterior · quantidade não informada",
+          grams: 0,
+          nutrition: {
+            calories: meal.protein * 4 + meal.carbs * 4 + meal.fat * 9,
+            protein: meal.protein,
+            carbs: meal.carbs,
+            fat: meal.fat,
+          },
+        }];
+    setEditingMealId(meal.id);
+    setMealType(meal.mealType || "Outra");
+    setPlate(storedItems.map((item) => ({ ...item, id: uid() })));
+    setCalculated(true);
+    setRegistered(false);
+    setBuilderOpen(true);
+  };
+
+  const removeMeal = (meal: Meal) => {
+    if (!window.confirm(`Excluir a refeição “${meal.name}”?`)) return;
+    setMeals((prev) => prev.filter((item) => item.id !== meal.id));
+    if (editingMealId === meal.id) closeBuilder();
+  };
+
   const registerPlate = () => {
     if (!plate.length) return;
     const names = plate.map((item) => item.name).filter((name, index, array) => array.indexOf(name) === index);
-    setMeals((prev) => [
-      ...prev,
-      {
-        id: uid(),
-        day,
-        date: selectedDateKey,
-        mealType,
-        name: names.length <= 3 ? names.join(" + ") : `Prato com ${names.length} alimentos`,
-        protein: round1(plateTotals.protein),
-        carbs: round1(plateTotals.carbs),
-        fat: round1(plateTotals.fat),
-      },
-    ]);
+    const nextMeal: Meal = {
+      id: editingMealId ?? uid(),
+      day,
+      date: selectedDateKey,
+      mealType,
+      name: names.length <= 3 ? names.join(" + ") : `Refeição com ${names.length} alimentos`,
+      protein: round1(plateTotals.protein),
+      carbs: round1(plateTotals.carbs),
+      fat: round1(plateTotals.fat),
+      items: plate.map((item) => ({
+        foodId: item.foodId,
+        name: item.name,
+        preparation: item.preparation,
+        grams: item.grams,
+        nutrition: item.nutrition,
+      })),
+    };
+    setMeals((prev) => editingMealId
+      ? prev.map((meal) => meal.id === editingMealId ? nextMeal : meal)
+      : [...prev, nextMeal]);
     setRegistered(true);
     setPlate([]);
     setCalculated(false);
+    setEditingMealId(null);
   };
 
   const aliasHint = regionalAliasHint(query);
@@ -248,7 +327,10 @@ export function DietTab() {
             <button
               key={weekday}
               type="button"
-              onClick={() => setDay(index)}
+              onClick={() => {
+                closeBuilder();
+                setDay(index);
+              }}
               className={`min-w-[58px] flex-1 rounded-xl px-2.5 py-2 text-[10px] font-semibold ${day === index ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}
             >
               <span className="block">{weekday}</span>
@@ -269,7 +351,7 @@ export function DietTab() {
         <div className="mt-4 grid grid-cols-2 gap-2">
           <button
             type="button"
-            onClick={() => setBuilderOpen((value) => !value)}
+            onClick={startNewMeal}
             className="flex items-center justify-center gap-2 rounded-xl border border-primary/30 bg-primary/[0.055] py-3 text-xs font-semibold text-primary"
           >
             <Plus className="h-4 w-4" /> Montar refeição
@@ -292,11 +374,11 @@ export function DietTab() {
         <section className="card-surface mt-3 p-4">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <p className="outdo-eyebrow">NOVA REFEIÇÃO</p>
-              <h3 className="mt-1 font-display text-lg font-extrabold">Monte o que você comeu</h3>
+              <p className="outdo-eyebrow">{editingMealId ? "EDITAR REFEIÇÃO" : "NOVA REFEIÇÃO"}</p>
+              <h3 className="mt-1 font-display text-lg font-extrabold">{editingMealId ? "Ajuste sua refeição" : "Monte o que você comeu"}</h3>
               <p className="mt-1 text-xs leading-relaxed text-muted-foreground">Escolha a refeição, adicione os alimentos e informe as gramas.</p>
             </div>
-            <button type="button" onClick={() => setBuilderOpen(false)} className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-secondary text-muted-foreground" aria-label="Fechar montagem da refeição"><X className="h-4 w-4" /></button>
+            <button type="button" onClick={closeBuilder} className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-secondary text-muted-foreground" aria-label="Fechar montagem da refeição"><X className="h-4 w-4" /></button>
           </div>
 
           <div className="no-scrollbar mt-4 flex gap-2 overflow-x-auto pb-1">
@@ -400,8 +482,13 @@ export function DietTab() {
 
               <div className="mt-3 space-y-2">
                 {plate.map((item) => (
-                  <div key={item.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-xl border border-border bg-background/45 px-3.5 py-3">
-                    <div className="min-w-0"><p className="truncate text-xs font-bold">{item.name}</p><p className="mt-0.5 text-[9px] text-muted-foreground">{item.grams} g · {item.preparation}</p></div>
+                  <div key={item.id} className="grid grid-cols-[minmax(0,1fr)_72px_auto] items-center gap-2 rounded-xl border border-border bg-background/45 px-3.5 py-3">
+                    <div className="min-w-0"><p className="truncate text-xs font-bold">{item.name}</p><p className="mt-0.5 truncate text-[9px] text-muted-foreground">{item.preparation}</p></div>
+                    {item.grams > 0 ? (
+                      <label className="flex items-center gap-1 rounded-lg border border-border bg-input px-2 py-1.5 text-[9px] text-muted-foreground">
+                        <input type="number" min="1" step="1" value={item.grams} onChange={(event) => updatePlateGrams(item.id, event.target.value)} className="min-w-0 w-full bg-transparent text-right text-xs font-semibold text-foreground outline-none" aria-label={`Gramas de ${item.name}`} /> g
+                      </label>
+                    ) : <span className="text-right text-[9px] text-muted-foreground">sem gramas</span>}
                     <button type="button" onClick={() => { setPlate((prev) => prev.filter((entry) => entry.id !== item.id)); setCalculated(false); }} className="grid h-8 w-8 place-items-center rounded-lg text-muted-foreground hover:text-destructive" aria-label={`Remover ${item.name}`}><Trash2 className="h-4 w-4" /></button>
                   </div>
                 ))}
@@ -420,7 +507,7 @@ export function DietTab() {
                     <Macro label="Carbo" value={plateTotals.carbs} />
                     <Macro label="Gordura" value={plateTotals.fat} />
                   </div>
-                  <button type="button" onClick={registerPlate} className="mt-3 w-full rounded-xl border border-primary/30 bg-background py-3 text-sm font-bold text-primary">Salvar em {mealType.toLowerCase()}</button>
+                  <button type="button" onClick={registerPlate} className="mt-3 w-full rounded-xl border border-primary/30 bg-background py-3 text-sm font-bold text-primary">{editingMealId ? "Salvar alterações" : `Salvar em ${mealType.toLowerCase()}`}</button>
                 </div>
               ) : null}
             </div>
@@ -444,12 +531,25 @@ export function DietTab() {
               <div key={group} className="card-surface overflow-hidden">
                 <div className="border-b border-border px-4 py-3"><p className="text-xs font-bold">{group}</p></div>
                 {entries.map((meal, index) => (
-                  <div key={meal.id} className={`grid grid-cols-[1fr_auto] items-center gap-3 px-4 py-3 ${index ? "border-t border-border" : ""}`}>
+                  <div key={meal.id} className={`grid grid-cols-[1fr_auto] items-start gap-3 px-4 py-3 ${index ? "border-t border-border" : ""}`}>
                     <div className="min-w-0">
                       <p className="truncate text-sm font-semibold">{meal.name}</p>
                       <p className="mt-1 text-[9px] text-muted-foreground">P {round1(meal.protein)}g · C {round1(meal.carbs)}g · G {round1(meal.fat)}g</p>
+                      {meal.items?.length ? (
+                        <ul className="mt-2 space-y-1 border-t border-border/70 pt-2">
+                          {meal.items.map((item, itemIndex) => (
+                            <li key={`${item.foodId}-${itemIndex}`} className="flex items-center justify-between gap-3 text-[9px] text-muted-foreground">
+                              <span className="min-w-0 truncate">{item.name}</span>
+                              <span className="shrink-0">{item.grams > 0 ? `${item.grams} g` : "quantidade não informada"}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : null}
                     </div>
-                    <button type="button" onClick={() => setMeals((prev) => prev.filter((item) => item.id !== meal.id))} className="grid h-8 w-8 place-items-center rounded-lg text-muted-foreground hover:text-destructive" aria-label={`Remover ${meal.name}`}><Trash2 className="h-4 w-4" /></button>
+                    <div className="flex items-center gap-1">
+                      <button type="button" onClick={() => startEditMeal(meal)} className="grid h-8 w-8 place-items-center rounded-lg text-muted-foreground hover:bg-secondary hover:text-foreground" aria-label={`Editar ${meal.name}`}><Pencil className="h-3.5 w-3.5" /></button>
+                      <button type="button" onClick={() => removeMeal(meal)} className="grid h-8 w-8 place-items-center rounded-lg text-muted-foreground hover:bg-secondary hover:text-destructive" aria-label={`Excluir ${meal.name}`}><Trash2 className="h-4 w-4" /></button>
+                    </div>
                   </div>
                 ))}
               </div>
