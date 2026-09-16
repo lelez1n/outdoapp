@@ -14,6 +14,7 @@ const WIDTH = 700;
 const HEIGHT = 170;
 const PAD_Y = 22;
 const BASELINE_Y = HEIGHT - PAD_Y;
+const CURVE_ELASTICITY = 4.35;
 
 function clamp(value: number) {
   return Math.max(0, Math.min(1, Number.isFinite(value) ? value : 0));
@@ -29,17 +30,14 @@ function smoothPath(coords: { x: number; y: number }[]) {
     const previous = coords[index - 1] ?? current;
     const afterNext = coords[index + 2] ?? next;
 
-    const control1X = current.x + (next.x - previous.x) / 6;
-    const rawControl1Y = current.y + (next.y - previous.y) / 6;
-    const control2X = next.x - (afterNext.x - current.x) / 6;
-    const rawControl2Y = next.y - (afterNext.y - current.y) / 6;
-    const segmentTop = Math.min(current.y, next.y);
-    const segmentBottom = Math.max(current.y, next.y);
-    // Bézier curves stay inside the convex hull of their control points. Keeping
-    // both handles inside the segment's vertical range prevents the smoothing
-    // from dipping under zero or overshooting above the recorded values.
-    const control1Y = Math.max(segmentTop, Math.min(segmentBottom, rawControl1Y));
-    const control2Y = Math.max(segmentTop, Math.min(segmentBottom, rawControl2Y));
+    const control1X = current.x + (next.x - previous.x) / CURVE_ELASTICITY;
+    const rawControl1Y = current.y + (next.y - previous.y) / CURVE_ELASTICITY;
+    const control2X = next.x - (afterNext.x - current.x) / CURVE_ELASTICITY;
+    const rawControl2Y = next.y - (afterNext.y - current.y) / CURVE_ELASTICITY;
+    // Soltar os controles do intervalo entre cada par de pontos deixa a curva
+    // mais orgânica. O limite global mantém toda a Bézier acima da linha zero.
+    const control1Y = Math.max(PAD_Y, Math.min(BASELINE_Y, rawControl1Y));
+    const control2Y = Math.max(PAD_Y, Math.min(BASELINE_Y, rawControl2Y));
 
     path += ` C ${control1X.toFixed(2)} ${control1Y.toFixed(2)}, ${control2X.toFixed(2)} ${control2Y.toFixed(2)}, ${next.x.toFixed(2)} ${next.y.toFixed(2)}`;
   }

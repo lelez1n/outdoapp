@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Check, Palette, Sparkles } from "lucide-react";
+import { Check, Sparkles } from "lucide-react";
 import { Screen, ScreenHeader } from "@/components/Screen";
 import { useStored } from "@/lib/store";
 import { DEFAULT_ACCENT, applyAppearance, type AppearanceMode } from "@/lib/appearance";
@@ -16,7 +16,6 @@ export const Route = createFileRoute("/temas")({
 
 const THEMES: { id: string; name: string; detail: string; mode: AppearanceMode; accent: string; background: string; card: string }[] = [
   { id: "outdo", name: "Outdo", detail: "Preto e dourado", mode: "dark", accent: "#D4AF37", background: "#070706", card: "#171510" },
-  { id: "claro", name: "Claro", detail: "Limpo e direto", mode: "light", accent: "#B58A12", background: "#F7F6F2", card: "#FFFFFF" },
   { id: "oceano", name: "Oceano", detail: "Azul profundo", mode: "dark", accent: "#5B8CFF", background: "#07111F", card: "#102A4D" },
   { id: "esmeralda", name: "Esmeralda", detail: "Verde concentrado", mode: "dark", accent: "#45C98A", background: "#06140F", card: "#0A2B20" },
   { id: "nebulosa", name: "Nebulosa", detail: "Violeta noturno", mode: "dark", accent: "#9A7BFF", background: "#0D0818", card: "#21143B" },
@@ -28,15 +27,14 @@ const THEMES: { id: string; name: string; detail: string; mode: AppearanceMode; 
 ];
 
 function Temas() {
-  const [storedMode, setMode] = useStored<AppearanceMode | "black">("appearanceMode", "dark");
-  const mode: AppearanceMode = storedMode === "black" ? "dark" : storedMode;
+  const [, setMode] = useStored<AppearanceMode | "black">("appearanceMode", "dark");
   const [accentColor, setAccentColor] = useStored("accentColor", DEFAULT_ACCENT);
 
-  const choose = (nextMode: AppearanceMode, nextAccent: string) => {
+  const choose = (nextAccent: string) => {
     const accent = nextAccent.toUpperCase();
-    setMode(nextMode);
+    setMode("dark");
     setAccentColor(accent);
-    applyAppearance(nextMode, accent);
+    applyAppearance("dark", accent);
   };
 
   return (
@@ -50,9 +48,9 @@ function Temas() {
 
       <section className="mt-5 grid grid-cols-2 gap-3">
         {THEMES.map((theme) => {
-          const active = mode === theme.mode && accentColor.toUpperCase() === theme.accent;
+          const active = accentColor.toUpperCase() === theme.accent;
           return (
-            <button key={theme.id} type="button" onClick={() => choose(theme.mode, theme.accent)} className={`relative overflow-hidden rounded-[5px_18px_18px_18px] border p-3 text-left transition-transform active:scale-[0.98] ${active ? "border-primary ring-1 ring-primary/40" : "border-border"}`}>
+            <button key={theme.id} type="button" onClick={() => choose(theme.accent)} className={`relative overflow-hidden rounded-[5px_18px_18px_18px] border p-3 text-left transition-transform active:scale-[0.98] ${active ? "border-primary ring-1 ring-primary/40" : "border-border"}`}>
               <div className="h-24 rounded-[3px_13px_13px_13px] border border-white/10 p-3" style={{ background: theme.background }}>
                 <span className="block h-2 w-12 rounded-full" style={{ backgroundColor: theme.accent }} />
                 <div className="mt-4 flex items-center gap-2 rounded-xl p-2.5" style={{ background: theme.card }}>
@@ -67,15 +65,6 @@ function Temas() {
             </button>
           );
         })}
-      </section>
-
-      <section className="card-surface mt-5 p-4">
-        <div className="flex items-center justify-between gap-3">
-          <div><p className="flex items-center gap-2 text-sm font-bold"><Palette className="h-4 w-4 text-primary" /> Criar cor própria</p><p className="mt-1 text-[10px] text-muted-foreground">Escolha uma cor fora dos temas prontos.</p></div>
-          <label className="grid h-11 w-11 shrink-0 cursor-pointer place-items-center overflow-hidden rounded-xl border border-border" style={{ backgroundColor: accentColor }}>
-            <input type="color" value={accentColor} onChange={(event) => choose(mode, event.target.value)} className="h-14 w-14 cursor-pointer opacity-0" aria-label="Escolher cor personalizada" />
-          </label>
-        </div>
       </section>
     </Screen>
   );

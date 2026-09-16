@@ -24,7 +24,7 @@ function sanitizeAccent(value: string | null | undefined) {
 }
 
 function normalizeMode(value: AppearanceMode | string): AppearanceMode {
-  if (value === "light" || value === "system") return value;
+  void value;
   return "dark";
 }
 
@@ -153,15 +153,13 @@ export function getStoredAppearance() {
 
   try {
     const storedMode = JSON.parse(localStorage.getItem("outdo:appearanceMode") ?? "null");
-    if (storedMode === "light" || storedMode === "system") {
-      mode = storedMode;
-    } else if (storedMode === "dark" || storedMode === "black") {
-      // O antigo Outdo Black volta para o tema padrão escuro.
+    if (storedMode === "light" || storedMode === "system" || storedMode === "black") {
+      // Todos os modos antigos voltam para a aparência escura atual.
+      localStorage.setItem("outdo:appearanceMode", JSON.stringify("dark"));
+    } else if (storedMode === "dark") {
       mode = "dark";
-      if (storedMode === "black") localStorage.setItem("outdo:appearanceMode", JSON.stringify("dark"));
     } else {
-      const legacyTheme = JSON.parse(localStorage.getItem("outdo:theme") ?? "null");
-      if (legacyTheme === "theme-light") mode = "light";
+      mode = "dark";
     }
 
     const storedAccent = JSON.parse(localStorage.getItem("outdo:accentColor") ?? "null");
