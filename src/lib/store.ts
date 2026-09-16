@@ -2,6 +2,40 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "./supabase";
 
 const userKvWriteQueues = new Map<string, Promise<void>>();
+type UserKvCacheEntry = { value: unknown; fetchedAt: number };
+type UserKvReadResult = { data: { value: unknown; updated_at: string } | null; error: unknown };
+
+const USER_KV_CACHE_TTL = 45_000;
+const userKvValueCache = new Map<string, UserKvCacheEntry>();
+const userKvReadQueues = new Map<string, Promise<UserKvReadResult>>();
+let storedSessionUserId: string | null | undefined;
+let storedSessionPromise: Promise<string | null> | null = null;
+
+function userKvCacheKey(userId: string, key: string) {
+  return `${userId}:${key}`;
+}
+
+export function setStoredSessionUserId(userId: string | null) {
+  if (storedSessionUserId !== userId) userKvValueCache.clear();
+  storedSessionUserId = userId;
+  storedSessionPromise = null;
+}
+
+async function getStoredSessionUserId() {
+  if (storedSessionUserId !== undefined) return storedSessionUserId;
+  if (storedSessionPromise) return storedSessionPromise;
+
+  storedSessionPromise = supabase.auth.getSession()
+    .then(({ data }) => {
+      storedSessionUserId = data.session?.user.id ?? null;
+      return storedSessionUserId;
+    })
+    .finally(() => {
+      storedSessionPromise = null;
+    });
+
+  return storedSessionPromise;
+}
 
 function localValueKey(userId: string, key: string) {
   return `outdo:${userId}:${key}`;
@@ -11,12 +45,67 @@ function localPendingKey(userId: string, key: string) {
   return `outdo:${userId}:${key}:pending`;
 }
 
+function initialStoredValue<T>(storageKey: string, initial: T) {
+  if (typeof window === "undefined" || !storedSessionUserId) return initial;
+  const cacheKey = userKvCacheKey(storedSessionUserId, storageKey);
+  const memory = userKvValueCache.get(cacheKey);
+  if (memory) return memory.value as T;
+
+  try {
+    const raw = localStorage.getItem(localValueKey(storedSessionUserId, storageKey));
+    return raw ? JSON.parse(raw) as T : initial;
+  } catch {
+    return initial;
+  }
+}
+
+function hasInitialStoredValue(storageKey: string) {
+  if (typeof window === "undefined" || !storedSessionUserId) return false;
+  if (userKvValueCache.has(userKvCacheKey(storedSessionUserId, storageKey))) return true;
+  try {
+    return localStorage.getItem(localValueKey(storedSessionUserId, storageKey)) !== null;
+  } catch {
+    return false;
+  }
+}
+
+async function readUserKv(userId: string, key: string): Promise<UserKvReadResult> {
+  const cacheKey = userKvCacheKey(userId, key);
+  const cached = userKvValueCache.get(cacheKey);
+  if (cached && Date.now() - cached.fetchedAt < USER_KV_CACHE_TTL) {
+    return { data: { value: cached.value, updated_at: new Date(cached.fetchedAt).toISOString() }, error: null };
+  }
+
+  const active = userKvReadQueues.get(cacheKey);
+  if (active) return active;
+
+  const request = supabase
+    .from("user_kv")
+    .select("value,updated_at")
+    .eq("user_id", userId)
+    .eq("key", key)
+    .maybeSingle()
+    .then((result) => {
+      if (!result.error && result.data?.value !== undefined) {
+        userKvValueCache.set(cacheKey, { value: result.data.value, fetchedAt: Date.now() });
+      }
+      return result as UserKvReadResult;
+    })
+    .finally(() => {
+      userKvReadQueues.delete(cacheKey);
+    });
+
+  userKvReadQueues.set(cacheKey, request);
+  return request;
+}
+
 function newPendingVersion() {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
 function writeLocalPending<T>(userId: string, key: string, value: T) {
   const version = newPendingVersion();
+  userKvValueCache.set(userKvCacheKey(userId, key), { value, fetchedAt: Date.now() });
   try {
     localStorage.setItem(localValueKey(userId, key), JSON.stringify(value));
     localStorage.setItem(localPendingKey(userId, key), version);
@@ -68,8 +157,8 @@ function resolvedStoredKey(key: string) {
 
 export function useStored<T>(key: string, initial: T) {
   const storageKey = resolvedStoredKey(key);
-  const [value, setValue] = useState<T>(initial);
-  const [loaded, setLoaded] = useState(false);
+  const [value, setValue] = useState<T>(() => initialStoredValue(storageKey, initial));
+  const [loaded, setLoaded] = useState(() => hasInitialStoredValue(storageKey));
   const userIdRef = useRef<string | null>(null);
   const changedSinceLoadStartedRef = useRef(false);
   const pendingWriteRef = useRef<T | undefined>(undefined);
@@ -77,11 +166,9 @@ export function useStored<T>(key: string, initial: T) {
   useEffect(() => {
     let cancelled = false;
     changedSinceLoadStartedRef.current = false;
-    setLoaded(false);
 
     const load = async () => {
-      const { data: sessionData } = await supabase.auth.getSession();
-      const userId = sessionData.session?.user.id ?? null;
+      const userId = await getStoredSessionUserId();
       userIdRef.current = userId;
       const legacyKey = `outdo:${key}`;
 
@@ -110,17 +197,15 @@ export function useStored<T>(key: string, initial: T) {
         if (localRaw) {
           localValue = JSON.parse(localRaw) as T;
           if (!cancelled && !changedSinceLoadStartedRef.current) setValue(localValue);
+          if (!cancelled) setLoaded(true);
         }
       } catch {
         /* ignore malformed local cache */
       }
 
-      const { data, error } = await supabase
-        .from("user_kv")
-        .select("value,updated_at")
-        .eq("user_id", userId)
-        .eq("key", storageKey)
-        .maybeSingle();
+      const { data, error } = localPendingVersion && localValue !== undefined
+        ? { data: null, error: null }
+        : await readUserKv(userId, storageKey);
 
       // A pending local write means the browser changed the value but the previous
       // network sync did not finish. Never overwrite it with an older remote copy.

@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { Check, Palette, Sparkles } from "lucide-react";
 import { Screen, ScreenHeader } from "@/components/Screen";
 import { useStored } from "@/lib/store";
-import { ACCENT_PRESETS, DEFAULT_ACCENT, applyAppearance, type AppearanceMode } from "@/lib/appearance";
+import { DEFAULT_ACCENT, applyAppearance, type AppearanceMode } from "@/lib/appearance";
 
 export const Route = createFileRoute("/temas")({
   head: () => ({
@@ -17,10 +17,14 @@ export const Route = createFileRoute("/temas")({
 const THEMES: { id: string; name: string; detail: string; mode: AppearanceMode; accent: string; background: string; card: string }[] = [
   { id: "outdo", name: "Outdo", detail: "Preto e dourado", mode: "dark", accent: "#D4AF37", background: "#070706", card: "#171510" },
   { id: "claro", name: "Claro", detail: "Limpo e direto", mode: "light", accent: "#B58A12", background: "#F7F6F2", card: "#FFFFFF" },
-  { id: "sistema", name: "Sistema", detail: "Segue o aparelho", mode: "system", accent: "#D4AF37", background: "linear-gradient(135deg,#F7F6F2 0 49%,#070706 51%)", card: "linear-gradient(135deg,#FFFFFF 0 49%,#171510 51%)" },
-  { id: "oceano", name: "Oceano", detail: "Azul profundo", mode: "dark", accent: "#46C7E8", background: "#06131B", card: "#0B2635" },
-  { id: "nebulosa", name: "Nebulosa", detail: "Violeta noturno", mode: "dark", accent: "#9A7BFF", background: "#0D0818", card: "#21143B" },
+  { id: "oceano", name: "Oceano", detail: "Azul profundo", mode: "dark", accent: "#5B8CFF", background: "#07111F", card: "#102A4D" },
   { id: "esmeralda", name: "Esmeralda", detail: "Verde concentrado", mode: "dark", accent: "#45C98A", background: "#06140F", card: "#0A2B20" },
+  { id: "nebulosa", name: "Nebulosa", detail: "Violeta noturno", mode: "dark", accent: "#9A7BFF", background: "#0D0818", card: "#21143B" },
+  { id: "aurora", name: "Aurora", detail: "Rosa vibrante", mode: "dark", accent: "#F26B91", background: "#18090F", card: "#3A1422" },
+  { id: "solar", name: "Solar", detail: "Laranja intenso", mode: "dark", accent: "#F59A45", background: "#170D05", card: "#3A210D" },
+  { id: "glacial", name: "Glacial", detail: "Ciano elétrico", mode: "dark", accent: "#46C7E8", background: "#061318", card: "#0B3039" },
+  { id: "rubi", name: "Rubi", detail: "Vermelho preciso", mode: "dark", accent: "#E25568", background: "#170709", card: "#381117" },
+  { id: "lima", name: "Lima", detail: "Verde energético", mode: "dark", accent: "#9CCC65", background: "#0C1406", card: "#21330F" },
 ];
 
 function Temas() {
@@ -67,15 +71,10 @@ function Temas() {
 
       <section className="card-surface mt-5 p-4">
         <div className="flex items-center justify-between gap-3">
-          <div><p className="flex items-center gap-2 text-sm font-bold"><Palette className="h-4 w-4 text-primary" /> Cor personalizada</p><p className="mt-1 text-[10px] text-muted-foreground">Mantém o fundo atual e troca apenas a cor principal.</p></div>
+          <div><p className="flex items-center gap-2 text-sm font-bold"><Palette className="h-4 w-4 text-primary" /> Criar cor própria</p><p className="mt-1 text-[10px] text-muted-foreground">Escolha uma cor fora dos temas prontos.</p></div>
           <label className="grid h-11 w-11 shrink-0 cursor-pointer place-items-center overflow-hidden rounded-xl border border-border" style={{ backgroundColor: accentColor }}>
             <input type="color" value={accentColor} onChange={(event) => choose(mode, event.target.value)} className="h-14 w-14 cursor-pointer opacity-0" aria-label="Escolher cor personalizada" />
           </label>
-        </div>
-        <div className="no-scrollbar mt-4 flex gap-2 overflow-x-auto pb-1">
-          {ACCENT_PRESETS.map((preset) => (
-            <button key={preset.color} type="button" onClick={() => choose(mode, preset.color)} aria-label={`Usar ${preset.label}`} className={`h-10 w-10 shrink-0 rounded-xl border ${accentColor.toUpperCase() === preset.color ? "border-foreground ring-2 ring-primary ring-offset-2 ring-offset-background" : "border-white/10"}`} style={{ backgroundColor: preset.color }} />
-          ))}
         </div>
       </section>
     </Screen>

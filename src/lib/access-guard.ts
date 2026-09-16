@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { getCurrentEntitlements, supabase, type Entitlements } from "./supabase";
+import { setStoredSessionUserId } from "./store";
 
 export type AccessState = Entitlements & { ready: boolean };
 
@@ -42,5 +43,6 @@ export function useAccessState() {
 
 export async function signOutAccess() {
   await supabase.auth.signOut();
+  setStoredSessionUserId(null);
   reset();
 }

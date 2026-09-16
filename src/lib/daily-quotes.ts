@@ -11,7 +11,7 @@ const DAILY_QUOTES = [
   "O que você quer pesa mais do que o que você sente agora?",
   "Vai parar porque ficou difícil ou continuar porque ainda importa?",
   "Seu humor mudou. Seu compromisso precisa mudar junto?",
-  "Você quer confiar mais em si? Cumpre o que falou que faria.",
+  "Você quer confiar mais em si? Cumpra o que falou que faria.",
   "Não transforma um tropeço em desculpa pra abandonar tudo.",
   "Você quer resultado ou quer uma justificativa que pareça boa?",
   "Se hoje você fizer o básico, amanhã já não começa do zero.",

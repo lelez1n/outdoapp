@@ -23,7 +23,7 @@ import { BottomNav } from "../components/BottomNav";
 import { enforceOfficialDomain } from "../lib/domain-guard";
 import { getAccessState, useAccessState } from "../lib/access-guard";
 import { supabase } from "../lib/supabase";
-import { useStored } from "../lib/store";
+import { setStoredSessionUserId, useStored } from "../lib/store";
 
 const FINANCE_CHECKOUT_ID = "CA05E47C4";
 const FINANCE_CHECKOUT_PENDING_KEY = "outdo-finance-checkout-pending";
@@ -228,7 +228,8 @@ function RootComponent() {
     setFreshAccessChecked(false);
     void validate(true, true);
 
-    const { data: listener } = supabase.auth.onAuthStateChange((event) => {
+    const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
+      setStoredSessionUserId(session?.user.id ?? null);
       if (event === "INITIAL_SESSION") return;
       setBootShield(true);
       setFreshAccessChecked(false);
@@ -311,21 +312,24 @@ function RootComponent() {
   useEffect(() => {
     if (!freshAccessChecked || !access.app) return;
 
-    const primaryTimer = window.setTimeout(() => {
-      (["/sono", "/treinos", "/foco"] as const).forEach((to) => {
-        void router.preloadRoute({ to } as any);
-      });
-    }, 180);
+    const preload = (routes: readonly string[]) => {
+      routes.forEach((to) => { void router.preloadRoute({ to } as any); });
+    };
+    const scheduleIdle = (callback: () => void, timeout: number) => {
+      if ("requestIdleCallback" in window) return window.requestIdleCallback(callback, { timeout });
+      return window.setTimeout(callback, Math.min(timeout, 1800));
+    };
+    const cancelIdle = (id: number) => {
+      if ("cancelIdleCallback" in window) window.cancelIdleCallback(id);
+      else window.clearTimeout(id);
+    };
 
-    const secondaryTimer = window.setTimeout(() => {
-      (["/tarefas", "/metas", "/financas", "/mapa", "/diario", "/temas", "/sugestoes", "/perfil", "/recompensas"] as const).forEach((to) => {
-        void router.preloadRoute({ to } as any);
-      });
-    }, 750);
+    const primaryTimer = scheduleIdle(() => preload(["/tarefas", "/sono", "/foco", "/metas"]), 1800);
+    const secondaryTimer = scheduleIdle(() => preload(["/treinos", "/financas", "/mapa", "/diario", "/temas", "/sugestoes", "/perfil", "/recompensas"]), 4500);
 
     return () => {
-      window.clearTimeout(primaryTimer);
-      window.clearTimeout(secondaryTimer);
+      cancelIdle(primaryTimer);
+      cancelIdle(secondaryTimer);
     };
   }, [access.app, freshAccessChecked, router]);
 

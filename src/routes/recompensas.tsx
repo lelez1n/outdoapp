@@ -16,14 +16,14 @@ export const Route = createFileRoute("/recompensas")({
 type Milestone = { days: number; name: string; description: string; color: string; Icon: LucideIcon };
 
 const MILESTONES: Milestone[] = [
-  { days: 3, name: "Partida dada", description: "Você saiu da intenção e começou a executar.", color: "#E0A93A", Icon: Zap },
-  { days: 7, name: "Ritmo fechado", description: "Uma semana inteira protegendo a sequência.", color: "#C9D1D9", Icon: Target },
-  { days: 14, name: "Sem desculpas", description: "Duas semanas provando que não foi empolgação.", color: "#E96A3A", Icon: Flame },
-  { days: 30, name: "Fora da curva", description: "Um mês transformando intenção em padrão.", color: "#D4AF37", Icon: Sparkles },
-  { days: 60, name: "Sistema vivo", description: "A rotina já trabalha a favor de quem você quer ser.", color: "#55C58A", Icon: ShieldCheck },
-  { days: 90, name: "Modo elite", description: "Noventa dias no nível que poucos sustentam.", color: "#8DB7E8", Icon: Crown },
-  { days: 180, name: "Inabalável", description: "Seis meses acumulando prova, não promessa.", color: "#9A7BFF", Icon: Diamond },
-  { days: 365, name: "Mente de aço", description: "Um ano inteiro vivendo o sistema Outdo.", color: "#E7E9ED", Icon: Trophy },
+  { days: 3, name: "Rookie", description: "Você saiu da intenção e começou a executar.", color: "#E0A93A", Icon: Zap },
+  { days: 7, name: "Starter", description: "Uma semana inteira protegendo a sequência.", color: "#C9D1D9", Icon: Target },
+  { days: 14, name: "Grinder", description: "Duas semanas provando que não foi empolgação.", color: "#E96A3A", Icon: Flame },
+  { days: 30, name: "Consistent", description: "Um mês transformando intenção em padrão.", color: "#D4AF37", Icon: Sparkles },
+  { days: 60, name: "Relentless", description: "A rotina já trabalha a favor de quem você quer ser.", color: "#55C58A", Icon: ShieldCheck },
+  { days: 90, name: "Elite", description: "Noventa dias no nível que poucos sustentam.", color: "#8DB7E8", Icon: Crown },
+  { days: 180, name: "Boss Mode", description: "Seis meses acumulando prova, não promessa.", color: "#9A7BFF", Icon: Diamond },
+  { days: 365, name: "Final Boss", description: "Um ano inteiro vivendo o sistema Outdo.", color: "#E7E9ED", Icon: Trophy },
 ];
 
 type Habit = { id: string };
