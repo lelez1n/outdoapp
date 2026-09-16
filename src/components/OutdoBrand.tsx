@@ -15,6 +15,8 @@ export type OutdoGlyphName =
   | "water"
   | "read"
   | "reset"
+  | "journal"
+  | "theme"
   | "suggestion"
   | "more";
 
@@ -55,6 +57,8 @@ export function OutdoGlyph({ name, className, ...props }: IconProps) {
       {name === "water" ? <path d="M12 3.5S6.5 9.6 6.5 14a5.5 5.5 0 0 0 11 0C17.5 9.6 12 3.5 12 3.5Z" {...common} /> : null}
       {name === "read" ? <><path d="M4 5.5c3-.8 5.7-.2 8 1.7v12c-2.3-1.9-5-2.5-8-1.7Z" {...common} /><path d="M20 5.5c-3-.8-5.7-.2-8 1.7v12c2.3-1.9 5-2.5 8-1.7Z" {...common} /></> : null}
       {name === "reset" ? <><path d="M5.5 8.5A7 7 0 1 1 5 15" {...common} /><path d="M4.8 4.8v4h4" {...common} /></> : null}
+      {name === "journal" ? <><path d="M5 4.5h10.5A2.5 2.5 0 0 1 18 7v12.5H7A2 2 0 0 1 5 17.5Z" {...common} /><path d="M8 4.5v15M11 9h4M11 12.5h4" {...common} /></> : null}
+      {name === "theme" ? <><path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.1 0 1.7-.6 1.7-1.4 0-.5-.2-.8-.2-1.2 0-.9.7-1.6 1.6-1.6h1.7c2.1 0 3.7-1.7 3.7-3.8A9 9 0 0 0 12 3.5Z" {...common} /><circle cx="7.8" cy="10" r=".8" fill="currentColor" /><circle cx="10.2" cy="6.9" r=".8" fill="currentColor" /><circle cx="14" cy="7" r=".8" fill="currentColor" /><circle cx="16.8" cy="10" r=".8" fill="currentColor" /></> : null}
       {name === "suggestion" ? <><path d="M5 18.5h4.3l2.7 2.2v-2.2h7a2 2 0 0 0 2-2V6.5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2Z" {...common} /><path d="M7.3 9.2h9.4M7.3 13h6.2" {...common} /><path d="m17 12.8 1.4 1.4 2.4-2.8" {...common} /></> : null}
       {name === "more" ? <><rect x="4" y="4" width="6" height="6" rx="1.2" {...common} /><rect x="14" y="4" width="6" height="6" rx="1.2" {...common} /><rect x="4" y="14" width="6" height="6" rx="1.2" {...common} /><rect x="14" y="14" width="6" height="6" rx="1.2" {...common} /></> : null}
     </svg>

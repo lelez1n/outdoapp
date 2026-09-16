@@ -318,7 +318,7 @@ function RootComponent() {
     }, 180);
 
     const secondaryTimer = window.setTimeout(() => {
-      (["/tarefas", "/metas", "/financas", "/mapa", "/sugestoes", "/perfil", "/recompensas"] as const).forEach((to) => {
+      (["/tarefas", "/metas", "/financas", "/mapa", "/diario", "/temas", "/sugestoes", "/perfil", "/recompensas"] as const).forEach((to) => {
         void router.preloadRoute({ to } as any);
       });
     }, 750);

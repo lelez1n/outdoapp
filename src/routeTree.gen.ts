@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AcessoRouteImport } from './routes/acesso'
+import { Route as DiarioRouteImport } from './routes/diario'
 import { Route as FinancasRouteImport } from './routes/financas'
 import { Route as FocoRouteImport } from './routes/foco'
 import { Route as MapaRouteImport } from './routes/mapa'
@@ -20,6 +21,7 @@ import { Route as RecompensasRouteImport } from './routes/recompensas'
 import { Route as SonoRouteImport } from './routes/sono'
 import { Route as SugestoesRouteImport } from './routes/sugestoes'
 import { Route as TarefasRouteImport } from './routes/tarefas'
+import { Route as TemasRouteImport } from './routes/temas'
 import { Route as TreinosRouteImport } from './routes/treinos'
 import { Route as ApiWebhooksLastlinkRouteImport } from './routes/api.webhooks.lastlink'
 
@@ -31,6 +33,11 @@ const IndexRoute = IndexRouteImport.update({
 const AcessoRoute = AcessoRouteImport.update({
   id: '/acesso',
   path: '/acesso',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DiarioRoute = DiarioRouteImport.update({
+  id: '/diario',
+  path: '/diario',
   getParentRoute: () => rootRouteImport,
 } as any)
 const FinancasRoute = FinancasRouteImport.update({
@@ -78,6 +85,11 @@ const TarefasRoute = TarefasRouteImport.update({
   path: '/tarefas',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TemasRoute = TemasRouteImport.update({
+  id: '/temas',
+  path: '/temas',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TreinosRoute = TreinosRouteImport.update({
   id: '/treinos',
   path: '/treinos',
@@ -92,6 +104,7 @@ const ApiWebhooksLastlinkRoute = ApiWebhooksLastlinkRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/acesso': typeof AcessoRoute
+  '/diario': typeof DiarioRoute
   '/financas': typeof FinancasRoute
   '/foco': typeof FocoRoute
   '/mapa': typeof MapaRoute
@@ -101,12 +114,14 @@ export interface FileRoutesByFullPath {
   '/sono': typeof SonoRoute
   '/sugestoes': typeof SugestoesRoute
   '/tarefas': typeof TarefasRoute
+  '/temas': typeof TemasRoute
   '/treinos': typeof TreinosRoute
   '/api/webhooks/lastlink': typeof ApiWebhooksLastlinkRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/acesso': typeof AcessoRoute
+  '/diario': typeof DiarioRoute
   '/financas': typeof FinancasRoute
   '/foco': typeof FocoRoute
   '/mapa': typeof MapaRoute
@@ -116,6 +131,7 @@ export interface FileRoutesByTo {
   '/sono': typeof SonoRoute
   '/sugestoes': typeof SugestoesRoute
   '/tarefas': typeof TarefasRoute
+  '/temas': typeof TemasRoute
   '/treinos': typeof TreinosRoute
   '/api/webhooks/lastlink': typeof ApiWebhooksLastlinkRoute
 }
@@ -123,6 +139,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/acesso': typeof AcessoRoute
+  '/diario': typeof DiarioRoute
   '/financas': typeof FinancasRoute
   '/foco': typeof FocoRoute
   '/mapa': typeof MapaRoute
@@ -132,6 +149,7 @@ export interface FileRoutesById {
   '/sono': typeof SonoRoute
   '/sugestoes': typeof SugestoesRoute
   '/tarefas': typeof TarefasRoute
+  '/temas': typeof TemasRoute
   '/treinos': typeof TreinosRoute
   '/api/webhooks/lastlink': typeof ApiWebhooksLastlinkRoute
 }
@@ -140,6 +158,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/acesso'
+    | '/diario'
     | '/financas'
     | '/foco'
     | '/mapa'
@@ -149,12 +168,14 @@ export interface FileRouteTypes {
     | '/sono'
     | '/sugestoes'
     | '/tarefas'
+    | '/temas'
     | '/treinos'
     | '/api/webhooks/lastlink'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/acesso'
+    | '/diario'
     | '/financas'
     | '/foco'
     | '/mapa'
@@ -164,12 +185,14 @@ export interface FileRouteTypes {
     | '/sono'
     | '/sugestoes'
     | '/tarefas'
+    | '/temas'
     | '/treinos'
     | '/api/webhooks/lastlink'
   id:
     | '__root__'
     | '/'
     | '/acesso'
+    | '/diario'
     | '/financas'
     | '/foco'
     | '/mapa'
@@ -179,6 +202,7 @@ export interface FileRouteTypes {
     | '/sono'
     | '/sugestoes'
     | '/tarefas'
+    | '/temas'
     | '/treinos'
     | '/api/webhooks/lastlink'
   fileRoutesById: FileRoutesById
@@ -186,6 +210,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AcessoRoute: typeof AcessoRoute
+  DiarioRoute: typeof DiarioRoute
   FinancasRoute: typeof FinancasRoute
   FocoRoute: typeof FocoRoute
   MapaRoute: typeof MapaRoute
@@ -195,6 +220,7 @@ export interface RootRouteChildren {
   SonoRoute: typeof SonoRoute
   SugestoesRoute: typeof SugestoesRoute
   TarefasRoute: typeof TarefasRoute
+  TemasRoute: typeof TemasRoute
   TreinosRoute: typeof TreinosRoute
   ApiWebhooksLastlinkRoute: typeof ApiWebhooksLastlinkRoute
 }
@@ -213,6 +239,13 @@ declare module '@tanstack/react-router' {
       path: '/acesso'
       fullPath: '/acesso'
       preLoaderRoute: typeof AcessoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/diario': {
+      id: '/diario'
+      path: '/diario'
+      fullPath: '/diario'
+      preLoaderRoute: typeof DiarioRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/financas': {
@@ -278,6 +311,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TarefasRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/temas': {
+      id: '/temas'
+      path: '/temas'
+      fullPath: '/temas'
+      preLoaderRoute: typeof TemasRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/treinos': {
       id: '/treinos'
       path: '/treinos'
@@ -298,6 +338,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AcessoRoute: AcessoRoute,
+  DiarioRoute: DiarioRoute,
   FinancasRoute: FinancasRoute,
   FocoRoute: FocoRoute,
   MapaRoute: MapaRoute,
@@ -307,6 +348,7 @@ const rootRouteChildren: RootRouteChildren = {
   SonoRoute: SonoRoute,
   SugestoesRoute: SugestoesRoute,
   TarefasRoute: TarefasRoute,
+  TemasRoute: TemasRoute,
   TreinosRoute: TreinosRoute,
   ApiWebhooksLastlinkRoute: ApiWebhooksLastlinkRoute,
 }

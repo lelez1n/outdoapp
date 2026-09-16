@@ -13,6 +13,7 @@ type WeeklyLineChartProps = {
 const WIDTH = 700;
 const HEIGHT = 170;
 const PAD_Y = 22;
+const BASELINE_Y = HEIGHT - PAD_Y;
 
 function clamp(value: number) {
   return Math.max(0, Math.min(1, Number.isFinite(value) ? value : 0));
@@ -29,9 +30,16 @@ function smoothPath(coords: { x: number; y: number }[]) {
     const afterNext = coords[index + 2] ?? next;
 
     const control1X = current.x + (next.x - previous.x) / 6;
-    const control1Y = current.y + (next.y - previous.y) / 6;
+    const rawControl1Y = current.y + (next.y - previous.y) / 6;
     const control2X = next.x - (afterNext.x - current.x) / 6;
-    const control2Y = next.y - (afterNext.y - current.y) / 6;
+    const rawControl2Y = next.y - (afterNext.y - current.y) / 6;
+    const segmentTop = Math.min(current.y, next.y);
+    const segmentBottom = Math.max(current.y, next.y);
+    // Bézier curves stay inside the convex hull of their control points. Keeping
+    // both handles inside the segment's vertical range prevents the smoothing
+    // from dipping under zero or overshooting above the recorded values.
+    const control1Y = Math.max(segmentTop, Math.min(segmentBottom, rawControl1Y));
+    const control2Y = Math.max(segmentTop, Math.min(segmentBottom, rawControl2Y));
 
     path += ` C ${control1X.toFixed(2)} ${control1Y.toFixed(2)}, ${control2X.toFixed(2)} ${control2Y.toFixed(2)}, ${next.x.toFixed(2)} ${next.y.toFixed(2)}`;
   }
@@ -42,7 +50,7 @@ function smoothPath(coords: { x: number; y: number }[]) {
 export function WeeklyLineChart({ points, labels, ariaLabel }: WeeklyLineChartProps) {
   const safePoints = Array.from({ length: 7 }, (_, index) => points[index] ?? { value: 0, color: "#5E626B" });
   const columnWidth = WIDTH / safePoints.length;
-  const chartHeight = HEIGHT - PAD_Y * 2;
+  const chartHeight = BASELINE_Y - PAD_Y;
   const coords = safePoints.map((point, index) => ({
     // Each SVG point sits exactly at the center of the same 1/7 column used by
     // the labels below. This keeps Monday through Sunday visually locked together.
@@ -52,7 +60,7 @@ export function WeeklyLineChart({ points, labels, ariaLabel }: WeeklyLineChartPr
     label: point.label,
   }));
   const path = smoothPath(coords);
-  const fillPath = `${path} L ${coords.at(-1)!.x} ${HEIGHT - 4} L ${coords[0]!.x} ${HEIGHT - 4} Z`;
+  const fillPath = `${path} L ${coords.at(-1)!.x} ${BASELINE_Y} L ${coords[0]!.x} ${BASELINE_Y} Z`;
   const gradientId = `weekly-fill-${ariaLabel.replace(/[^a-z0-9]/gi, "").slice(0, 18)}`;
 
   return (
@@ -67,6 +75,10 @@ export function WeeklyLineChart({ points, labels, ariaLabel }: WeeklyLineChartPr
             </linearGradient>
           </defs>
 
+          {[PAD_Y, PAD_Y + chartHeight / 2].map((y) => (
+            <line key={y} x1={coords[0]!.x} x2={coords.at(-1)!.x} y1={y} y2={y} stroke="var(--color-border)" strokeOpacity="0.42" strokeWidth="1" />
+          ))}
+          <line x1={coords[0]!.x} x2={coords.at(-1)!.x} y1={BASELINE_Y} y2={BASELINE_Y} stroke="var(--color-border)" strokeOpacity="0.78" strokeWidth="1.3" />
           <path d={fillPath} fill={`url(#${gradientId})`} />
           <path
             d={path}

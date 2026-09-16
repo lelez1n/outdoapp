@@ -12,6 +12,7 @@ type ShortcutId =
   | "foco"
   | "financas"
   | "metas"
+  | "diario"
   | "recompensas"
   | "perfil";
 
@@ -39,11 +40,13 @@ const shortcutModules: NavItem[] = [
   { id: "foco", to: "/foco", label: "Foco", detail: "Sessões e desempenho", glyph: "focus" },
   { id: "financas", to: "/financas", label: "Finanças", detail: "Controle + IA", glyph: "finance" },
   { id: "metas", to: "/metas", label: "Metas", detail: "Progresso visível", glyph: "goal" },
-  { id: "recompensas", to: "/recompensas", label: "Conquistas", detail: "Marcos de consistência", glyph: "reward" },
+  { id: "diario", to: "/diario", label: "Diário", detail: "Notas e reflexões privadas", glyph: "journal" },
+  { id: "recompensas", to: "/recompensas", label: "Recompensas", detail: "Marcos de consistência", glyph: "reward" },
   { id: "perfil", to: "/perfil", label: "Perfil", detail: "Conta e preferências", glyph: "profile" },
 ];
 
 const fixedMoreItems: FixedItem[] = [
+  { to: "/temas", label: "Temas", detail: "Aparência do seu jeito", glyph: "theme" },
   { to: "/sugestoes", label: "Sugestões", detail: "Ajude a construir", glyph: "suggestion" },
 ];
 

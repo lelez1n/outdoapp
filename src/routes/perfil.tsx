@@ -2,7 +2,6 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import {
   Bell,
-  Check,
   ChevronRight,
   Download,
   Languages,
@@ -10,11 +9,9 @@ import {
   LogOut,
   MessageCircle,
   Minus,
-  Monitor,
-  Moon,
+  Palette,
   Plus,
   RefreshCw,
-  Sun,
   Trophy,
   Type,
   Users,
@@ -25,14 +22,10 @@ import { useStored } from "@/lib/store";
 import { signOutAccess } from "@/lib/access-guard";
 import { OUTDO_COMMUNITY_URL, OUTDO_SUPPORT_URL } from "@/lib/external-links";
 import {
-  ACCENT_PRESETS,
-  DEFAULT_ACCENT,
   FONT_SCALE_MAX,
   FONT_SCALE_MIN,
-  applyAppearance,
   applyFontScale,
   clampFontScaleStep,
-  type AppearanceMode,
 } from "@/lib/appearance";
 
 export const Route = createFileRoute("/perfil")({
@@ -44,12 +37,6 @@ export const Route = createFileRoute("/perfil")({
   }),
   component: Perfil,
 });
-
-const MODES: { id: AppearanceMode; label: string; Icon: typeof Moon }[] = [
-  { id: "dark", label: "Padrão", Icon: Moon },
-  { id: "light", label: "Claro", Icon: Sun },
-  { id: "system", label: "Sistema", Icon: Monitor },
-];
 
 const LANGUAGES = [
   { id: "pt-BR", label: "Português (Brasil)", ready: true },
@@ -63,25 +50,10 @@ const FONT_SCALE_LEVELS = Array.from({ length: FONT_SCALE_MAX - FONT_SCALE_MIN +
 
 function Perfil() {
   const [name, setName] = useStored("username", "Usuário");
-  const [storedAppearanceMode, setAppearanceMode] = useStored<AppearanceMode | "black">("appearanceMode", "dark");
-  const appearanceMode: AppearanceMode = storedAppearanceMode === "black" ? "dark" : storedAppearanceMode;
-  const [accentColor, setAccentColor] = useStored("accentColor", DEFAULT_ACCENT);
   const [fontScaleStep, setFontScaleStep] = useStored<number>("fontScaleStep", 0);
   const [appLanguage, setAppLanguage] = useStored("appLanguage", "pt-BR");
   const [showInstall, setShowInstall] = useState(false);
   const safeFontScaleStep = clampFontScaleStep(fontScaleStep);
-
-  const changeMode = (mode: AppearanceMode) => {
-    setAppearanceMode(mode);
-    applyAppearance(mode, accentColor);
-  };
-
-  const changeAccent = (color: string) => {
-    const normalized = color.toUpperCase();
-    if (storedAppearanceMode === "black") setAppearanceMode("dark");
-    setAccentColor(normalized);
-    applyAppearance(appearanceMode, normalized);
-  };
 
   const changeFontScale = (next: number) => {
     const safe = clampFontScaleStep(next);
@@ -122,66 +94,14 @@ function Perfil() {
         <p className="outdo-eyebrow">APARÊNCIA / 02</p>
         <h2 className="mt-1 font-display text-lg font-extrabold">Do seu jeito</h2>
 
-        <div className="mt-4 grid grid-cols-3 gap-2">
-          {MODES.map(({ id, label, Icon }) => {
-            const active = appearanceMode === id;
-            return (
-              <button
-                key={id}
-                type="button"
-                onClick={() => changeMode(id)}
-                className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-3 text-xs font-semibold transition-all duration-100 active:scale-[0.98] ${
-                  active ? "border-primary bg-primary/10 text-primary" : "border-border bg-secondary/60 text-muted-foreground"
-                }`}
-              >
-                <Icon className="h-4 w-4" /> {label}
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="mt-5 border-t border-border pt-5">
-          <div className="flex items-end justify-between gap-3">
-            <div>
-              <p className="font-mono text-[9px] tracking-[0.14em] text-muted-foreground uppercase">cor principal</p>
-              <p className="mt-1 text-xs text-muted-foreground">Deslize para ver as opções ou escolha a sua.</p>
-            </div>
-            <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-border bg-secondary/60 px-3 py-2 text-[11px] font-semibold">
-              Personalizada
-              <input
-                type="color"
-                value={accentColor}
-                onChange={(event) => changeAccent(event.target.value)}
-                className="h-6 w-6 cursor-pointer appearance-none overflow-hidden rounded-lg border-0 bg-transparent p-0"
-              />
-            </label>
+        <Link to="/temas" preload="intent" className="mt-4 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-[4px_15px_15px_15px] border border-primary/20 bg-primary/[0.045] p-3.5">
+          <span className="grid h-10 w-10 place-items-center rounded-xl bg-primary/10 text-primary"><Palette className="h-4 w-4" /></span>
+          <div>
+            <p className="text-sm font-semibold">Temas</p>
+            <p className="mt-0.5 text-[10px] text-muted-foreground">Escolha uma aparência completa ou personalize a cor.</p>
           </div>
-
-          <div className="no-scrollbar -mx-1 mt-4 flex snap-x gap-2 overflow-x-auto px-1.5 pb-3 pt-2">
-            {ACCENT_PRESETS.map((preset) => {
-              const active = accentColor.toUpperCase() === preset.color;
-              return (
-                <button
-                  key={preset.color}
-                  type="button"
-                  aria-label={`Usar ${preset.label}`}
-                  title={preset.label}
-                  onClick={() => changeAccent(preset.color)}
-                  className={`relative h-11 w-11 shrink-0 snap-start rounded-xl border transition-transform duration-100 active:scale-90 ${
-                    active ? "border-foreground ring-2 ring-primary ring-offset-2 ring-offset-background" : "border-white/10"
-                  }`}
-                  style={{ backgroundColor: preset.color }}
-                >
-                  {active ? (
-                    <span className="absolute inset-0 grid place-items-center text-black/75">
-                      <Check className="h-4 w-4" strokeWidth={3} />
-                    </span>
-                  ) : null}
-                </button>
-              );
-            })}
-          </div>
-        </div>
+          <ChevronRight className="h-4 w-4 text-muted-foreground" />
+        </Link>
 
         <div className="mt-5 border-t border-border pt-5">
           <div className="flex items-center justify-between gap-3">
@@ -311,7 +231,7 @@ function Perfil() {
         <Link to="/recompensas" preload="intent" className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 py-4">
           <span className="grid h-10 w-10 place-items-center rounded-xl bg-secondary text-muted-foreground"><Trophy className="h-4 w-4" /></span>
           <div>
-            <p className="text-sm font-semibold">Conquistas</p>
+            <p className="text-sm font-semibold">Recompensas</p>
             <p className="mt-0.5 text-[10px] text-muted-foreground">Marcos, progresso e recompensas.</p>
           </div>
           <ChevronRight className="h-4 w-4 text-muted-foreground" />
