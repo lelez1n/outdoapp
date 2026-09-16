@@ -15,6 +15,7 @@ import { reportLovableError } from "../lib/lovable-error-reporting";
 import {
   DEFAULT_ACCENT,
   applyAppearance,
+  applyFontScale,
   getStoredAppearance,
   type AppearanceMode,
 } from "../lib/appearance";
@@ -134,6 +135,7 @@ function RootComponent() {
   const [accessTakingLong, setAccessTakingLong] = useState(false);
   const [appearanceMode, , appearanceModeLoaded] = useStored<AppearanceMode>("appearanceMode", "dark");
   const [accentColor, , accentColorLoaded] = useStored("accentColor", DEFAULT_ACCENT);
+  const [fontScaleStep, , fontScaleLoaded] = useStored<number>("fontScaleStep", 0);
 
   useEffect(() => { enforceOfficialDomain(); }, []);
 
@@ -160,6 +162,11 @@ function RootComponent() {
     if (!appearanceModeLoaded || !accentColorLoaded) return;
     applyAppearance(appearanceMode, accentColor);
   }, [accentColor, accentColorLoaded, appearanceMode, appearanceModeLoaded]);
+
+  useEffect(() => {
+    if (!fontScaleLoaded) return;
+    applyFontScale(fontScaleStep);
+  }, [fontScaleLoaded, fontScaleStep]);
 
   useEffect(() => {
     let cancelled = false;
