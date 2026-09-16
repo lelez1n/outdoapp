@@ -190,7 +190,7 @@ function Perfil() {
               <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-secondary text-muted-foreground"><Type className="h-4 w-4" /></span>
               <div className="min-w-0">
                 <p className="font-mono text-[9px] tracking-[0.14em] text-muted-foreground uppercase">tamanho do texto</p>
-                <p className="mt-1 text-xs leading-relaxed text-muted-foreground">6 níveis menores, padrão e 6 maiores.</p>
+                <p className="mt-1 text-xs leading-relaxed text-muted-foreground">10 níveis menores, padrão e 10 maiores.</p>
               </div>
             </div>
             <span className="shrink-0 rounded-full border border-primary/25 bg-primary/8 px-2.5 py-1 text-[10px] font-bold text-primary">{fontScaleLabel}</span>
@@ -208,7 +208,7 @@ function Perfil() {
             </button>
 
             <div className="min-w-0">
-              <div className="flex items-center gap-0.5">
+              <div className="flex items-center gap-px">
                 {FONT_SCALE_LEVELS.map((step) => {
                   const active = step === safeFontScaleStep;
                   return (
@@ -225,9 +225,9 @@ function Perfil() {
                 })}
               </div>
               <div className="mt-1 flex justify-between text-[8px] font-semibold text-muted-foreground">
-                <span>−6</span>
+                <span>−10</span>
                 <span>padrão</span>
-                <span>+6</span>
+                <span>+10</span>
               </div>
             </div>
 
