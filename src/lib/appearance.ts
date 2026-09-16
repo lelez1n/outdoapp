@@ -1,6 +1,9 @@
 export type AppearanceMode = "dark" | "light" | "system";
 
 export const DEFAULT_ACCENT = "#D4AF37";
+export const FONT_SCALE_MIN = -6;
+export const FONT_SCALE_MAX = 6;
+export const FONT_SCALE_STEP = 0.015;
 
 export const ACCENT_PRESETS = [
   { label: "Dourado", color: "#D4AF37" },
@@ -23,6 +26,40 @@ function sanitizeAccent(value: string | null | undefined) {
 function normalizeMode(value: AppearanceMode | string): AppearanceMode {
   if (value === "light" || value === "system") return value;
   return "dark";
+}
+
+export function clampFontScaleStep(value: number) {
+  const safe = Number.isFinite(value) ? Math.round(value) : 0;
+  return Math.max(FONT_SCALE_MIN, Math.min(FONT_SCALE_MAX, safe));
+}
+
+export function applyFontScale(step: number) {
+  if (typeof document === "undefined") return;
+  const safeStep = clampFontScaleStep(step);
+  const scale = 1 + safeStep * FONT_SCALE_STEP;
+  const root = document.documentElement;
+
+  root.dataset["fontScale"] = String(safeStep);
+  root.style.setProperty("--outdo-font-scale", String(scale));
+  root.style.fontSize = `${16 * scale}px`;
+
+  if (typeof window !== "undefined") {
+    try {
+      localStorage.setItem("outdo:fontScaleStep", JSON.stringify(safeStep));
+    } catch {
+      // A preferência continua aplicada mesmo se o cache local estiver indisponível.
+    }
+  }
+}
+
+export function getStoredFontScale() {
+  if (typeof window === "undefined") return 0;
+  try {
+    const stored = JSON.parse(localStorage.getItem("outdo:fontScaleStep") ?? "0");
+    return clampFontScaleStep(Number(stored));
+  } catch {
+    return 0;
+  }
 }
 
 function hexToRgb(hex: string) {
