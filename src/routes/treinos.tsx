@@ -77,7 +77,7 @@ function Treinos() {
   return (
     <Screen>
       <ScreenHeader eyebrow="BODY / TRAINING" title="Treino" />
-      <div className="mt-5">
+      <div className="mt-4">
         <Segmented
           value={tab}
           onChange={setTab}
@@ -250,7 +250,7 @@ function TreinoTab() {
 
   return (
     <>
-      <div className="no-scrollbar mt-5 flex gap-2 overflow-x-auto pb-1">
+      <div className="mt-5 rounded-2xl border border-border/70 bg-card/70 p-1.5 shadow-sm"><div className="no-scrollbar flex gap-1 overflow-x-auto pb-1">
         {workouts.map((item) => (
           <button
             key={item.id}
@@ -266,12 +266,12 @@ function TreinoTab() {
             <p className="mt-1 text-sm font-bold">{item.name}</p>
           </button>
         ))}
-      </div>
+        </div></div>
 
-      <section className="gold-card mt-4 p-4">
+      <section className="gold-card mt-4 overflow-hidden p-0">
         <div className="flex items-end justify-between gap-3">
           <div className="min-w-0 flex-1">
-            <p className="text-[10px] font-semibold text-muted-foreground">Nome do treino</p>
+            <p className="outdo-eyebrow">TREINO ATUAL</p>
             <input
               value={workout?.name ?? ""}
               onChange={(event) => updateWorkout((current) => ({ ...current, name: event.target.value }))}
@@ -282,7 +282,7 @@ function TreinoTab() {
           <span className="text-[10px] text-muted-foreground">{workout?.exercises.length ?? 0} exercícios</span>
         </div>
 
-        <div className="mt-4 flex gap-2">
+        <div className="border-t border-border/60 bg-background/20 p-3"><div className="flex gap-2">
           <input
             value={exerciseName}
             onChange={(event) => setExerciseName(event.target.value)}
@@ -589,13 +589,13 @@ function ExerciseCard({
   const doneCount = exercise.sets.filter((set) => set.done).length;
 
   return (
-    <article className="card-surface overflow-hidden">
+    <article className={`card-surface overflow-hidden transition-shadow ${expanded ? "shadow-sm" : ""}`}>
       <button
         type="button"
         onClick={() => setExpanded((value) => !value)}
         className="flex w-full items-center gap-3 p-4 text-left"
       >
-        <span className="text-[10px] text-primary">{String(index + 1).padStart(2, "0")}</span>
+        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-primary/10 text-[10px] font-bold text-primary">{String(index + 1).padStart(2, "0")}</span>
         <div className="min-w-0 flex-1">
           <input
             value={exercise.name}
@@ -603,9 +603,7 @@ function ExerciseCard({
             onChange={(event) => onUpdate((current) => ({ ...current, name: event.target.value }))}
             className="w-full bg-transparent font-display text-base font-extrabold outline-none"
           />
-          <p className="mt-0.5 text-[9px] text-muted-foreground">
-            {doneCount}/{exercise.sets.length} séries · descanso {formatRestMinutes(exercise.restSeconds)}
-          </p>
+          <div className="mt-1 flex items-center gap-2"><span className="text-[9px] text-muted-foreground">{doneCount}/{exercise.sets.length} séries</span><span className="h-1 flex-1 overflow-hidden rounded-full bg-secondary"><span className="block h-full rounded-full bg-primary transition-all" style={{ width: `${exercise.sets.length ? (doneCount / exercise.sets.length) * 100 : 0}%` }} /></span><span className="text-[9px] text-muted-foreground">{formatRestMinutes(exercise.restSeconds)}</span></div>
         </div>
         <ChevronDown
           className={`h-4 w-4 text-muted-foreground transition-transform ${expanded ? "rotate-180" : ""}`}
