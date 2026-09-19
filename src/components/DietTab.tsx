@@ -320,7 +320,7 @@ export function DietTab() {
 
   return (
     <>
-      <div className="no-scrollbar mt-5 flex gap-1 overflow-x-auto">
+      <div className="mt-5 rounded-2xl border border-border/70 bg-card/70 p-1.5 shadow-sm"><div className="no-scrollbar flex gap-1 overflow-x-auto">
         {WEEKDAYS.map((weekday, index) => {
           const date = addDays(weekStart, index);
           return (
@@ -338,17 +338,17 @@ export function DietTab() {
             </button>
           );
         })}
-      </div>
+        </div></div>
 
-      <section className="gold-card mt-5 p-4">
+      <section className="gold-card mt-4 overflow-hidden p-0">
         <div className="flex items-center justify-between gap-3">
           <div>
-            <p className="text-[10px] text-muted-foreground">Dieta do dia</p>
+            <p className="outdo-eyebrow">DIETA / HOJE</p>
             <h2 className="mt-1 font-display text-xl font-extrabold">{WEEKDAYS[day]} · {shortDate(selectedDate)}</h2>
           </div>
-          <Utensils className="h-5 w-5 text-primary" />
+          <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><Utensils className="h-5 w-5" /></div>
         </div>
-        <div className="mt-4 grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-2 gap-2 border-t border-border/60 bg-background/20 p-3">
           <button
             type="button"
             onClick={startNewMeal}
@@ -365,14 +365,12 @@ export function DietTab() {
             <Camera className="h-4 w-4" /> Foto IA · em breve
           </button>
         </div>
-        <p className="mt-2 text-[9px] leading-relaxed text-muted-foreground">
-          Fonte dos macros: TACO (NEPA/Unicamp), base brasileira de composição de alimentos.
-        </p>
+        <div className="border-t border-border/50 px-4 py-2.5"><p className="text-[9px] leading-relaxed text-muted-foreground">Macros calculados com base na TACO (NEPA/Unicamp).</p></div>
       </section>
 
       {builderOpen ? (
-        <section className="card-surface mt-3 p-4">
-          <div className="flex items-start justify-between gap-3">
+        <section className="card-surface mt-3 overflow-hidden p-0">
+          <div className="flex items-start justify-between gap-3 border-b border-border/60 bg-secondary/20 p-4">
             <div>
               <p className="outdo-eyebrow">{editingMealId ? "EDITAR REFEIÇÃO" : "NOVA REFEIÇÃO"}</p>
               <h3 className="mt-1 font-display text-lg font-extrabold">{editingMealId ? "Ajuste sua refeição" : "Monte o que você comeu"}</h3>
@@ -381,7 +379,7 @@ export function DietTab() {
             <button type="button" onClick={closeBuilder} className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-secondary text-muted-foreground" aria-label="Fechar montagem da refeição"><X className="h-4 w-4" /></button>
           </div>
 
-          <div className="no-scrollbar mt-4 flex gap-2 overflow-x-auto pb-1">
+          <div className="p-4 pt-3"><div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
             {MEAL_TYPES.map((type) => (
               <button key={type} type="button" onClick={() => setMealType(type)} className={`shrink-0 rounded-full border px-3 py-2 text-[10px] font-semibold ${mealType === type ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background text-muted-foreground"}`}>
                 {type}
@@ -515,26 +513,24 @@ export function DietTab() {
 
           {registered ? <div className="mt-3 flex items-center gap-2 rounded-xl border border-success/25 bg-success/[0.07] px-3 py-3 text-xs font-semibold text-success"><Check className="h-4 w-4" /> Refeição salva em {shortDate(selectedDate)}.</div> : null}
 
-          <p className="mt-4 text-[9px] leading-relaxed text-muted-foreground">Fonte nutricional: TACO/NEPA-Unicamp. Os valores são calculados proporcionalmente às gramas informadas. Marcas, receitas e quantidade real de óleo podem alterar o resultado.</p>
-        </section>
+          <p className="mt-4 text-[9px] leading-relaxed text-muted-foreground">Fonte nutricional: TACO/NEPA-Unicamp. Os valores são calculados proporcionalmente às gramas informadas. Marcas, receitas e quantidade real de óleo podem alterar o resultado.</p></div></section>
       ) : null}
 
-      <section className="mt-4">
+      <section className="mt-6">
         <div className="flex items-end justify-between gap-3 px-1">
-          <div><p className="outdo-eyebrow">REFEIÇÕES</p><h3 className="mt-1 font-display text-lg font-extrabold">Sua dieta de {WEEKDAYS[day].toLowerCase()}</h3></div>
-          <span className="text-[10px] text-muted-foreground">{dayMeals.length} {dayMeals.length === 1 ? "refeição" : "refeições"}</span>
+          <div><p className="outdo-eyebrow">REGISTROS</p><h3 className="mt-1 font-display text-lg font-extrabold">O que você comeu</h3></div>
+          <span className="rounded-full bg-secondary px-2.5 py-1 text-[9px] font-semibold text-muted-foreground">{dayMeals.length} {dayMeals.length === 1 ? "refeição" : "refeições"}</span>
         </div>
 
         {groupedMeals.length ? (
           <div className="mt-3 space-y-3">
             {groupedMeals.map(([group, entries]) => (
               <div key={group} className="card-surface overflow-hidden">
-                <div className="border-b border-border px-4 py-3"><p className="text-xs font-bold">{group}</p></div>
+                <div className="mb-2 flex items-center gap-2"><span className="h-2 w-2 rounded-full bg-primary ring-4 ring-primary/10" /><p className="text-[10px] font-bold uppercase tracking-[0.08em] text-muted-foreground">{group}</p></div>
                 {entries.map((meal, index) => (
-                  <div key={meal.id} className={`grid grid-cols-[1fr_auto] items-start gap-3 px-4 py-3 ${index ? "border-t border-border" : ""}`}>
+                  <div key={meal.id} className="card-surface overflow-hidden"><div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-semibold">{meal.name}</p>
-                      <p className="mt-1 text-[9px] text-muted-foreground">P {round1(meal.protein)}g · C {round1(meal.carbs)}g · G {round1(meal.fat)}g</p>
+                      <div className="min-w-0 p-4"><p className="truncate text-sm font-bold">{meal.name}</p><div className="mt-2 flex flex-wrap gap-1.5"><span className="rounded-full bg-primary/10 px-2 py-1 text-[8px] font-semibold text-primary">P {round1(meal.protein)}g</span><span className="rounded-full bg-secondary px-2 py-1 text-[8px] font-semibold text-muted-foreground">C {round1(meal.carbs)}g</span><span className="rounded-full bg-secondary px-2 py-1 text-[8px] font-semibold text-muted-foreground">G {round1(meal.fat)}g</span></div>
                       {meal.items?.length ? (
                         <ul className="mt-2 space-y-1 border-t border-border/70 pt-2">
                           {meal.items.map((item, itemIndex) => (
@@ -546,11 +542,11 @@ export function DietTab() {
                         </ul>
                       ) : null}
                     </div>
-                    <div className="flex items-center gap-1">
+                    <div className="flex shrink-0 items-start gap-1 p-3">
                       <button type="button" onClick={() => startEditMeal(meal)} className="grid h-8 w-8 place-items-center rounded-lg text-muted-foreground hover:bg-secondary hover:text-foreground" aria-label={`Editar ${meal.name}`}><Pencil className="h-3.5 w-3.5" /></button>
                       <button type="button" onClick={() => removeMeal(meal)} className="grid h-8 w-8 place-items-center rounded-lg text-muted-foreground hover:bg-secondary hover:text-destructive" aria-label={`Excluir ${meal.name}`}><Trash2 className="h-4 w-4" /></button>
                     </div>
-                  </div>
+                  </div></div>
                 ))}
               </div>
             ))}
@@ -558,11 +554,8 @@ export function DietTab() {
         ) : <div className="card-surface mt-3 px-4 py-8 text-center text-xs text-muted-foreground">Nenhuma refeição salva para este dia.</div>}
       </section>
 
-      <section className="card-surface mt-4 p-4">
-        <div className="flex items-end justify-between gap-3">
-          <div><p className="text-[10px] text-muted-foreground">Total do dia</p><p className="mt-1 font-display text-2xl font-extrabold">{Math.round(kcal)} kcal</p></div>
-          <p className="text-[9px] text-muted-foreground">P {round1(totals.protein)}g · C {round1(totals.carbs)}g · G {round1(totals.fat)}g</p>
-        </div>
+      <section className="card-surface mt-5 overflow-hidden">
+        <div className="flex items-end justify-between gap-3 border-b border-border/60 bg-secondary/20 p-4"><div><p className="outdo-eyebrow">RESUMO DO DIA</p><p className="mt-1 font-display text-2xl font-extrabold">{Math.round(kcal)} <span className="text-sm font-semibold text-muted-foreground">kcal</span></p></div><Utensils className="h-5 w-5 text-primary" /></div><div className="grid grid-cols-3 divide-x divide-border/60"><Macro label="Proteína" value={totals.protein} /><Macro label="Carbo" value={totals.carbs} /><Macro label="Gordura" value={totals.fat} /></div>
       </section>
 
       <section className="card-surface mt-5 overflow-hidden">
@@ -597,7 +590,7 @@ export function DietTab() {
 
 function Macro({ label, value }: { label: string; value: number }) {
   return (
-    <div className="rounded-xl bg-secondary px-3 py-3 text-center">
+    <div className="bg-secondary/45 px-2.5 py-3 text-center">
       <p className="text-[9px] text-muted-foreground">{label}</p>
       <p className="mt-1 font-display text-lg font-extrabold">≈ {round1(value)}g</p>
     </div>
