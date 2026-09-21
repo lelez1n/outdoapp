@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
-import { Archive, CalendarDays, Check, Clock3, Pencil, Plus, Trash2, X } from "lucide-react";
+import { Archive, Check, Clock3, Pencil, Plus, Trash2, X } from "lucide-react";
+import { BrDateInput } from "@/components/BrDateInput";
 import { EmptyState, Screen, ScreenHeader, Segmented } from "@/components/Screen";
 import { OutdoGlyph } from "@/components/OutdoBrand";
 import { todayKey, uid, useStored } from "@/lib/store";
@@ -115,7 +116,7 @@ function Tarefas() {
             <div className="flex items-center gap-2 text-primary"><OutdoGlyph name="task" className="h-4 w-4" /><span className="font-mono text-[9px] font-semibold tracking-[0.12em] uppercase">defina e tire da cabeça</span></div>
             <input autoFocus value={title} onChange={(event) => setTitle(event.target.value)} placeholder="O que precisa acontecer?" className="w-full rounded-[3px_12px_12px_12px] border border-border bg-input px-4 py-3.5 text-sm outline-none transition-colors focus:border-primary/60" />
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              <label className="grid grid-cols-[auto_1fr] items-center gap-3 rounded-[3px_12px_12px_12px] border border-border bg-secondary/55 px-3 py-2.5 text-xs text-muted-foreground"><CalendarDays className="h-4 w-4 text-primary" /><input type="date" value={due} onChange={(event) => setDue(event.target.value)} className="min-w-0 bg-transparent text-foreground outline-none" /></label>
+              <BrDateInput value={due} onChange={setDue} className="rounded-[3px_12px_12px_12px] border border-border bg-secondary/55 px-3 py-2.5 text-xs text-muted-foreground" aria-label="Data da tarefa" />
               <label className="grid grid-cols-[auto_1fr] items-center gap-3 rounded-[3px_12px_12px_12px] border border-border bg-secondary/55 px-3 py-2.5 text-xs text-muted-foreground"><Clock3 className="h-4 w-4 text-primary" /><input type="time" value={time} onChange={(event) => setTime(event.target.value)} className="min-w-0 bg-transparent text-foreground outline-none" aria-label="Horário da tarefa" /></label>
             </div>
             <p className="text-[10px] leading-relaxed text-muted-foreground">O horário é opcional. Use quando a tarefa tiver hora marcada, como consulta, reunião ou treino.</p>
