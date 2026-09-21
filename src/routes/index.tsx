@@ -29,12 +29,27 @@ type Habit = { id: string; name: string; emoji?: string };
 type Log = Record<string, string[]>;
 
 const DEFAULT_HABITS: Habit[] = [
-  { id: "h1", name: "Treinar" },
-  { id: "h2", name: "Estudar" },
-  { id: "h3", name: "Beber água" },
-  { id: "h4", name: "Ler" },
-  { id: "h5", name: "Arrumar o quarto" },
+  { id: "h1", name: "Treinar", emoji: "💪" },
+  { id: "h2", name: "Estudar", emoji: "📚" },
+  { id: "h3", name: "Beber água", emoji: "💧" },
+  { id: "h4", name: "Ler", emoji: "📖" },
+  { id: "h5", name: "Arrumar o quarto", emoji: "🧹" },
 ];
+
+function habitEmojiFromName(name: string) {
+  const normalized = name.trim().toLocaleLowerCase();
+
+  if (/trein|academ|exerc|corr|correr/.test(normalized)) return "💪";
+  if (/estud|faculdade|curso|aprender/.test(normalized)) return "📚";
+  if (/água|agua|hidrata/.test(normalized)) return "💧";
+  if (/ler|livro/.test(normalized)) return "📖";
+  if (/quarto|casa|organiza|arruma|limpa|limpar/.test(normalized)) return "🧹";
+  if (/diet|comer|refei|aliment|macro/.test(normalized)) return "🥗";
+  if (/sono|dormir|dorm/.test(normalized)) return "💤";
+  if (/foco|trabalho|trabalhar/.test(normalized)) return "🧠";
+  if (/dinheiro|finan|econom/.test(normalized)) return "💰";
+  return "✨";
+}
 
 function habitSignal(pct: number) {
   if (pct <= 0) return { color: "#5E626B", label: "sem registro" };
@@ -154,24 +169,26 @@ function Habitos() {
             <span className="rounded-full border border-primary/20 bg-primary/5 px-3 py-1 text-[10px] font-semibold text-primary">{doneToday.length}/{habits.length}</span>
           </div>
 
-          {habits.map((habit, index) => {
+          {habits.map((habit) => {
             const done = doneToday.includes(habit.id);
             const editing = editingHabitId === habit.id;
             return (
-              <div key={habit.id} className={`card-surface flex items-center gap-2.5 px-3.5 py-3 transition-colors duration-100 ${done ? "border-primary/28 bg-primary/[0.04]" : ""}`}>
+              <div key={habit.id} className={`card-surface flex items-center gap-3 px-3.5 py-3 transition-colors duration-100 ${done ? "border-primary/28 bg-primary/[0.04]" : ""}`}>
                 <button
                   type="button"
                   onClick={() => toggle(habit.id)}
                   aria-label={`${done ? "Desmarcar" : "Marcar"} ${habit.name}`}
-                  className={`grid h-8 w-8 shrink-0 place-items-center rounded-[10px] border transition-all duration-100 active:scale-90 ${
+                  className={`grid h-7 w-7 shrink-0 place-items-center rounded-[9px] border transition-all duration-100 active:scale-90 ${
                     done
-                      ? "border-primary/70 bg-primary text-primary-foreground ring-2 ring-primary/15"
-                      : "border-border/80 bg-secondary/75 text-muted-foreground hover:border-primary/35 hover:bg-primary/5"
+                      ? "border-white bg-white text-black shadow-[0_0_0_1px_rgba(255,255,255,0.06)]"
+                      : "border-border/90 bg-transparent text-transparent hover:border-primary/40 hover:bg-primary/[0.03]"
                   }`}
                 >
-                  {done ? <Check className="h-4 w-4" strokeWidth={3.2} /> : <span className="text-[9px] font-bold">{index + 1}</span>}
+                  {done ? <Check className="h-4 w-4" strokeWidth={3.1} /> : null}
                 </button>
-                <div className="outdo-glyph-box h-8 w-8 shrink-0 text-primary"><OutdoGlyph name={habitGlyphFromName(habit.name)} className="h-3.5 w-3.5" /></div>
+                <span aria-hidden="true" className="w-7 shrink-0 text-center text-[20px] leading-none">
+                  {habit.emoji ?? habitEmojiFromName(habit.name)}
+                </span>
 
                 {editing ? (
                   <form
@@ -219,7 +236,8 @@ function Habitos() {
           <form className="flex gap-2 pt-1" onSubmit={(event) => {
             event.preventDefault();
             if (!novo.trim()) return;
-            setHabits((prev) => [...prev, { id: uid(), name: novo.trim() }]);
+            const name = novo.trim();
+            setHabits((prev) => [...prev, { id: uid(), name, emoji: habitEmojiFromName(name) }]);
             setNovo("");
           }}>
             <input value={novo} onChange={(event) => setNovo(event.target.value)} placeholder="Novo hábito" className="min-w-0 flex-1 rounded-xl border border-border bg-input px-4 py-3 text-sm outline-none transition-colors focus:border-primary/60" />
