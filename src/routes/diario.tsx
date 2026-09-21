@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { BookOpen, CalendarDays, Pencil, Plus, Save, Search, Trash2, X } from "lucide-react";
+import { BookOpen, CalendarDays, Heart, Pencil, Plus, Save, Search, Sparkles, Trash2, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Screen, ScreenHeader } from "@/components/Screen";
 import { uid, useStored } from "@/lib/store";
@@ -22,6 +22,7 @@ type JournalEntry = {
   createdAt: string;
   updatedAt: string;
   mood?: JournalMood;
+  gratitudes?: string[];
 };
 
 const MOODS: { id: JournalMood; label: string; symbol: string }[] = [
@@ -41,6 +42,7 @@ function Diario() {
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [mood, setMood] = useState<JournalMood>("focado");
+  const [gratitudes, setGratitudes] = useState<string[]>(["", "", ""]);
   const [search, setSearch] = useState("");
 
   const ordered = useMemo(() => [...entries].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)), [entries]);
@@ -60,6 +62,7 @@ function Diario() {
     setTitle("");
     setBody("");
     setMood("focado");
+    setGratitudes(["", "", ""]);
     setEditorOpen(true);
   };
 
@@ -68,6 +71,7 @@ function Diario() {
     setTitle(entry.title);
     setBody(entry.body);
     setMood(entry.mood ?? "neutro");
+    setGratitudes(entry.gratitudes ?? ["", "", ""]);
     setEditorOpen(true);
   };
 
@@ -76,6 +80,7 @@ function Diario() {
     setEditingId(null);
     setTitle("");
     setBody("");
+    setGratitudes(["", "", ""]);
   };
 
   const save = () => {
@@ -84,14 +89,17 @@ function Diario() {
     const timestamp = new Date().toISOString();
     const cleanTitle = title.trim() || cleanBody.split(/\n/)[0]!.slice(0, 58) || "Nota sem título";
     setEntries((current) => editingId
-      ? current.map((entry) => entry.id === editingId ? { ...entry, title: cleanTitle, body: cleanBody, mood, updatedAt: timestamp } : entry)
-      : [{ id: uid(), title: cleanTitle, body: cleanBody, mood, createdAt: timestamp, updatedAt: timestamp }, ...current]);
+      ? current.map((entry) => entry.id === editingId ? { ...entry, title: cleanTitle, body: cleanBody, mood, gratitudes, updatedAt: timestamp } : entry)
+      : [{ id: uid(), title: cleanTitle, body: cleanBody, mood, gratitudes, createdAt: timestamp, updatedAt: timestamp }, ...current]);
     closeEditor();
   };
 
-  const remove = (entry: JournalEntry) => {
-    if (!window.confirm(`Excluir “${entry.title}”? Essa ação não pode ser desfeita.`)) return;
-    setEntries((current) => current.filter((item) => item.id !== entry.id));
+  const updateGratitude = (index: number, value: string) => {
+    setGratitudes((prev) => {
+      const next = [...prev];
+      next[index] = value;
+      return next;
+    });
   };
 
   return (
@@ -132,7 +140,15 @@ function Diario() {
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0"><div className="flex items-center gap-2"><p className="truncate text-sm font-bold">{entry.title}</p>{moodInfo ? <span className="shrink-0 rounded-full border border-border bg-secondary px-2 py-0.5 font-mono text-[8px] text-muted-foreground">{moodInfo.symbol} {moodInfo.label}</span> : null}</div><p className="mt-1 flex items-center gap-1.5 font-mono text-[8px] tracking-[0.08em] text-muted-foreground uppercase"><CalendarDays className="h-3 w-3" /> {dateFormatter.format(new Date(entry.updatedAt))} · {timeFormatter.format(new Date(entry.updatedAt))}</p></div>
                 <div className="flex shrink-0 gap-1.5"><button type="button" onClick={() => openEdit(entry)} aria-label={`Editar ${entry.title}`} className="grid h-9 w-9 place-items-center rounded-xl border border-border bg-secondary text-muted-foreground"><Pencil className="h-3.5 w-3.5" /></button><button type="button" onClick={() => remove(entry)} aria-label={`Excluir ${entry.title}`} className="grid h-9 w-9 place-items-center rounded-xl border border-destructive/25 bg-destructive/[0.06] text-destructive"><Trash2 className="h-3.5 w-3.5" /></button></div>
-              </div>
+              </div {entry.gratitudes && entry.gratitudes.some(g => g.trim()) ? (
+                <div className="mt-3 flex flex-wrap gap-1.5">
+                  {entry.gratitudes.filter(g => g.trim()).map((g, i) => (
+                    <span key={i} className="flex items-center gap-1 rounded-md bg-secondary/50 px-2 py-1 text-[10px] text-muted-foreground">
+                      <Sparkles className="h-2.5 w-2.5 text-primary" /> {g}
+                    </span>
+                  ))}
+                </div>
+              ) : null}
               <p className="mt-3 whitespace-pre-wrap text-xs leading-relaxed text-muted-foreground">{entry.body.length > 280 ? `${entry.body.slice(0, 280)}…` : entry.body}</p>
             </article>
           );
@@ -145,6 +161,24 @@ function Diario() {
             <div className="flex items-center justify-between gap-3"><div><p className="outdo-eyebrow">DIÁRIO / NOTA</p><h2 className="mt-1 font-display text-xl font-extrabold">{editingId ? "Editar registro" : "Novo registro"}</h2></div><button type="button" onClick={closeEditor} aria-label="Fechar editor" className="grid h-10 w-10 place-items-center rounded-xl border border-border bg-secondary text-muted-foreground"><X className="h-4 w-4" /></button></div>
             <input value={title} maxLength={80} onChange={(event) => setTitle(event.target.value)} placeholder="Dê um título (opcional)" className="mt-4 w-full rounded-xl border border-border bg-input px-4 py-3 text-sm outline-none focus:border-primary/60" />
             <textarea autoFocus value={body} maxLength={6000} onChange={(event) => setBody(event.target.value)} placeholder="O que precisa ficar registrado?" rows={9} className="mt-2 w-full resize-none rounded-xl border border-border bg-input px-4 py-3 text-sm leading-relaxed outline-none focus:border-primary/60" />
+
+            <div className="mt-4">
+              <p className="font-mono text-[8px] tracking-[0.12em] text-muted-foreground uppercase">Ritual de Gratidão</p>
+              <div className="mt-2 space-y-2">
+                {gratitudes.map((g, i) => (
+                  <div key={i} className="flex items-center gap-2">
+                    <Heart className="h-3 w-3 shrink-0 text-primary/60" />
+                    <input
+                      value={g}
+                      onChange={(e) => updateGratitude(i, e.target.value)}
+                      placeholder={`Coisa ${i + 1} pela qual sou grato(a)...`}
+                      className="w-full rounded-xl border border-border bg-input px-4 py-2 text-xs outline-none focus:border-primary/60"
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+
             <div className="mt-3"><p className="font-mono text-[8px] tracking-[0.12em] text-muted-foreground uppercase">Como você está?</p><div className="mt-2 grid grid-cols-4 gap-2">{MOODS.map((item) => <button key={item.id} type="button" onClick={() => setMood(item.id)} className={`rounded-xl border px-2 py-2.5 text-[10px] font-semibold ${mood === item.id ? "border-primary bg-primary/10 text-primary" : "border-border bg-secondary text-muted-foreground"}`}><span className="mr-1 font-mono">{item.symbol}</span>{item.label}</button>)}</div></div>
             <button type="button" onClick={save} disabled={!body.trim()} className="outdo-primary-button mt-4 flex w-full items-center justify-center gap-2 py-3.5 text-sm disabled:cursor-not-allowed disabled:opacity-40"><Save className="h-4 w-4" /> Salvar registro</button>
           </section>
