@@ -250,26 +250,26 @@ function TreinoTab() {
 
   return (
     <>
-      <div className="mt-5 rounded-2xl border border-border/70 bg-card/70 p-1.5 shadow-sm"><div className="no-scrollbar flex gap-1 overflow-x-auto pb-1">
+      <div className="mt-5 rounded-2xl border border-border/70 bg-card/70 p-1.5 shadow-sm"><div className="no-scrollbar flex gap-1 overflow-x-auto pb-0.5">
         {workouts.map((item) => (
           <button
             key={item.id}
             type="button"
             onClick={() => setSelected(item.id)}
-            className={`shrink-0 rounded-xl border px-4 py-3 text-left transition-all duration-100 ${
+            className={`min-w-[104px] shrink-0 rounded-xl border px-4 py-3 text-left transition-all duration-100 ${
               selected === item.id
                 ? "border-primary bg-primary text-primary-foreground"
                 : "border-border bg-card text-muted-foreground"
             }`}
           >
             <span className="text-[9px]">{item.exercises.length} exercícios</span>
-            <p className="mt-1 text-sm font-bold">{item.name}</p>
+            <p className="mt-1 whitespace-normal break-words text-sm font-bold leading-tight">{item.name}</p>
           </button>
         ))}
         </div></div>
 
       <section className="gold-card mt-4 overflow-hidden p-0">
-        <div className="flex items-end justify-between gap-3">
+        <div className="flex min-w-0 items-start justify-between gap-3 p-4 min-[390px]:p-5">
           <div className="min-w-0 flex-1">
             <p className="outdo-eyebrow">TREINO ATUAL</p>
             <input
