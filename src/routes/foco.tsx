@@ -117,28 +117,75 @@ function Foco() {
         </div>
 
         <div className="mt-5 flex justify-center">
-          <div className="relative grid h-56 w-56 place-items-center rounded-full p-[8px] sm:h-64 sm:w-64" style={{ background: `conic-gradient(var(--color-primary) ${progress}%, var(--color-secondary) ${progress}% 100%)` }}>
-            <div className="grid h-full w-full place-items-center rounded-full border border-border bg-background px-4 text-center">
+          <div className="relative h-56 w-56 sm:h-64 sm:w-64">
+            <svg
+              viewBox="0 0 100 100"
+              className="absolute inset-0 h-full w-full -rotate-90"
+              aria-hidden="true"
+            >
+              <circle
+                cx="50"
+                cy="50"
+                r="44"
+                fill="none"
+                stroke="var(--color-secondary)"
+                strokeOpacity="0.55"
+                strokeWidth="5.5"
+              />
+              <circle
+                cx="50"
+                cy="50"
+                r="44"
+                fill="none"
+                stroke="var(--color-primary)"
+                strokeWidth="5.5"
+                strokeLinecap="round"
+                pathLength="100"
+                strokeDasharray="100"
+                strokeDashoffset={100 - progress}
+                className="transition-[stroke-dashoffset] duration-300 ease-out"
+              />
+            </svg>
+
+            <div className="absolute inset-[8px] grid place-items-center rounded-full border border-border bg-background px-4 text-center sm:inset-[9px]">
               <div className="min-w-0">
-                <p className="whitespace-nowrap font-display text-5xl font-extrabold tracking-[-0.055em] tabular-nums sm:text-6xl">{formatTime(seconds)}</p>
-                <p className="mt-3 text-[10px] font-semibold text-muted-foreground">sem distrações</p>
+                <p className="text-[9px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+                  {status}
+                </p>
+                <p className="mt-2 whitespace-nowrap font-display text-5xl font-extrabold tracking-[-0.055em] tabular-nums sm:text-6xl">
+                  {formatTime(seconds)}
+                </p>
+                <p className="mt-2 text-[10px] font-semibold text-muted-foreground">
+                  {progress > 0 ? `${Math.round(progress)}% concluído` : "Pronto para começar"}
+                </p>
               </div>
             </div>
           </div>
         </div>
 
-        <div className="mt-5 flex flex-wrap gap-2">
-          {savedPresets.map((minutes) => (
-            <div key={minutes} className={`flex items-center overflow-hidden rounded-xl border ${duration === minutes ? "border-primary bg-primary text-primary-foreground" : "border-border bg-secondary text-muted-foreground"}`}>
-              <button type="button" disabled={running} onClick={() => selectPreset(minutes)} className="px-3 py-2.5 text-xs font-semibold disabled:opacity-50">{minutes} min</button>
-              {![25, 50, 90].includes(minutes) ? <button type="button" disabled={running} onClick={() => removePreset(minutes)} className="grid h-8 w-8 place-items-center border-l border-current/15 opacity-70" aria-label={`Remover sessão de ${minutes} minutos`}><Trash2 className="h-3 w-3" /></button> : null}
-            </div>
-          ))}
+        <div className="mt-5">
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-[9px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">Duração</p>
+            <span className="text-[9px] text-muted-foreground">{savedPresets.length} opções</span>
+          </div>
+          <div className="no-scrollbar mt-2 flex gap-2 overflow-x-auto pb-1">
+            {savedPresets.map((minutes) => (
+              <div key={minutes} className={`flex shrink-0 items-center overflow-hidden rounded-xl border ${duration === minutes ? "border-primary bg-primary text-primary-foreground" : "border-border bg-secondary text-muted-foreground"}`}>
+                <button type="button" disabled={running} onClick={() => selectPreset(minutes)} className="px-3.5 py-2.5 text-xs font-semibold disabled:opacity-50">{minutes} min</button>
+                {![25, 50, 90].includes(minutes) ? (
+                  <button type="button" disabled={running} onClick={() => removePreset(minutes)} className="grid h-8 w-8 place-items-center border-l border-current/15 opacity-70" aria-label={`Remover sessão de ${minutes} minutos`}>
+                    <Trash2 className="h-3 w-3" />
+                  </button>
+                ) : null}
+              </div>
+            ))}
+          </div>
         </div>
 
         <div className="mt-3 grid grid-cols-[1fr_auto] gap-2">
-          <input value={custom} onChange={(event) => setCustom(event.target.value.replace(/\D/g, ""))} inputMode="numeric" placeholder="Tempo em minutos" disabled={running} className="min-w-0 rounded-xl border border-border bg-input px-4 py-3 text-sm outline-none focus:border-primary/60 disabled:opacity-50" />
-          <button type="button" onClick={addPreset} disabled={!custom || running} className="outdo-primary-button grid h-12 w-12 place-items-center rounded-xl disabled:opacity-40" aria-label="Salvar tempo personalizado"><Plus className="h-4 w-4" /></button>
+          <label className="sr-only" htmlFor="focus-custom-duration">Nova duração em minutos</label>
+          <input id="focus-custom-duration" value={custom} onChange={(event) => setCustom(event.target.value.replace(/\D/g, ""))} inputMode="numeric" placeholder="Adicionar outra duração (min)" disabled={running} className="min-w-0 rounded-xl border border-border bg-input px-4 py-3 text-sm outline-none focus:border-primary/60 disabled:opacity-50" />
+          <button type="button" onClick={addPreset} disabled={!custom || running} className="outdo-primary-button grid h-12 w-12 place-items-center rounded-xl disabled:opacity-40" aria-label="Adicionar duração personalizada"><Plus className="h-4 w-4" /></button>
         </div>
 
         <div className="mt-4 grid grid-cols-[1fr_auto] gap-2">
