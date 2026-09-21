@@ -336,11 +336,11 @@ function RootComponent() {
     };
     const scheduleIdle = (callback: () => void, timeout: number) => {
       if ("requestIdleCallback" in window) return window.requestIdleCallback(callback, { timeout });
-      return window.setTimeout(callback, Math.min(timeout, 1800));
+      return globalThis.setTimeout(callback, Math.min(timeout, 1800)) as unknown as number;
     };
     const cancelIdle = (id: number) => {
       if ("cancelIdleCallback" in window) window.cancelIdleCallback(id);
-      else window.clearTimeout(id);
+      else globalThis.clearTimeout(id);
     };
 
     const primaryTimer = scheduleIdle(() => preload(["/tarefas", "/sono", "/foco", "/metas"]), 1800);

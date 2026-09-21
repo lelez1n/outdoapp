@@ -62,9 +62,9 @@ function Tarefas() {
   const saveTask = () => {
     if (!title.trim()) return;
     if (editing) {
-      setTasks((prev) => prev.map((task) => task.id === editing.id ? { ...task, title: title.trim(), due, time: time || undefined } : task));
+      setTasks((prev) => prev.map((task) => task.id === editing.id ? { ...task, title: title.trim(), due, ...(time ? { time } : {}) } : task));
     } else {
-      setTasks((prev) => [...prev, { id: uid(), title: title.trim(), due, time: time || undefined, done: false, archived: false }]);
+      setTasks((prev) => [...prev, { id: uid(), title: title.trim(), due, ...(time ? { time } : {}), done: false, archived: false }]);
     }
     setEditing(null);
     setTitle("");
