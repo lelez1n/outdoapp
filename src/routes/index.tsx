@@ -38,7 +38,9 @@ const DEFAULT_HABITS: Habit[] = [
 function habitEmojiFromName(name: string) {
   const normalized = name.trim().toLocaleLowerCase();
 
-  if (/trein|academ|exerc|corr|correr/.test(normalized)) return "💪";
+  if (/bike|biciclet|ciclismo/.test(normalized)) return "🚴🏽";
+  if (/trein|academ|exerc|muscula/.test(normalized)) return "💪";
+  if (/corr|correr|cardio/.test(normalized)) return "🏃🏽";
   if (/estud|faculdade|curso|aprender/.test(normalized)) return "📚";
   if (/água|agua|hidrata/.test(normalized)) return "💧";
   if (/ler|livro/.test(normalized)) return "📖";
@@ -48,6 +50,19 @@ function habitEmojiFromName(name: string) {
   if (/foco|trabalho|trabalhar/.test(normalized)) return "🧠";
   if (/dinheiro|finan|econom/.test(normalized)) return "💰";
   return "✨";
+}
+
+function firstEmoji(value: string, fallback: string) {
+  const trimmed = value.trim();
+  if (!trimmed) return fallback;
+
+  if (typeof Intl !== "undefined" && "Segmenter" in Intl) {
+    const Segmenter = Intl.Segmenter;
+    const segmenter = new Segmenter(undefined, { granularity: "grapheme" });
+    return segmenter.segment(trimmed).containing(0)?.segment ?? fallback;
+  }
+
+  return Array.from(trimmed)[0] ?? fallback;
 }
 
 function habitSignal(pct: number) {
@@ -66,6 +81,7 @@ function Habitos() {
   const [novo, setNovo] = useState("");
   const [editingHabitId, setEditingHabitId] = useState<string | null>(null);
   const [editingHabitName, setEditingHabitName] = useState("");
+  const [editingHabitEmoji, setEditingHabitEmoji] = useState("");
 
   const today = todayKey();
   const doneToday = log[today] ?? [];
@@ -104,17 +120,30 @@ function Habitos() {
   const beginHabitEdit = (habit: Habit) => {
     setEditingHabitId(habit.id);
     setEditingHabitName(habit.name);
+    setEditingHabitEmoji(habit.emoji ?? habitEmojiFromName(habit.name));
   };
 
   const cancelHabitEdit = () => {
     setEditingHabitId(null);
     setEditingHabitName("");
+    setEditingHabitEmoji("");
   };
 
   const saveHabitEdit = () => {
     const nextName = editingHabitName.trim();
     if (!editingHabitId || !nextName) return;
-    setHabits((prev) => prev.map((habit) => habit.id === editingHabitId ? { ...habit, name: nextName } : habit));
+
+    setHabits((prev) =>
+      prev.map((habit) =>
+        habit.id === editingHabitId
+          ? {
+              ...habit,
+              name: nextName,
+              emoji: firstEmoji(editingHabitEmoji, habit.emoji ?? habitEmojiFromName(nextName)),
+            }
+          : habit,
+      ),
+    );
     cancelHabitEdit();
   };
 
@@ -126,13 +155,30 @@ function Habitos() {
         <div className="flex flex-col items-center text-center">
           <p className="outdo-eyebrow">SEQUÊNCIA / HOJE</p>
           <div
-            className="relative mt-4 grid h-44 w-44 place-items-center rounded-full p-[7px] min-[390px]:h-48 min-[390px]:w-48 min-[390px]:p-[8px] sm:h-52 sm:w-52"
-            style={{
-              background: `conic-gradient(var(--color-primary) ${completion}%, color-mix(in oklab, var(--color-secondary) 88%, transparent) ${completion}% 100%)`,
-            }}
-            aria-label={`${completion}% dos hábitos concluídos hoje. Sequência de ${streak} dias.`}
+            className="relative mt-4 h-44 w-44 min-[390px]:h-48 min-[390px]:w-48 sm:h-52 sm:w-52"
+            aria-label={completion + "% dos hábitos concluídos hoje. Sequência de " + streak + " dias."}
           >
-            <div className="grid h-full w-full place-items-center rounded-full border border-border bg-background text-center shadow-[inset_0_0_28px_rgba(0,0,0,0.08)]">
+            <svg
+              viewBox="0 0 100 100"
+              className="absolute inset-0 h-full w-full -rotate-90"
+              aria-hidden="true"
+            >
+              <circle cx="50" cy="50" r="45" fill="none" stroke="var(--color-secondary)" strokeOpacity="0.42" strokeWidth="6" />
+              <circle
+                cx="50"
+                cy="50"
+                r="45"
+                fill="none"
+                stroke="var(--color-primary)"
+                strokeWidth="6"
+                strokeLinecap="round"
+                pathLength="283"
+                strokeDasharray="283"
+                strokeDashoffset={283 * (1 - completion / 100)}
+                className="transition-[stroke-dashoffset] duration-500 ease-out"
+              />
+            </svg>
+            <div className="absolute inset-[7px] grid place-items-center rounded-full border border-border bg-background text-center shadow-[inset_0_0_28px_rgba(0,0,0,0.08)] min-[390px]:inset-[8px]">
               <div>
                 <p className="font-display text-5xl font-extrabold leading-none tabular-nums min-[390px]:text-6xl">{streak}</p>
                 <p className="mt-1 text-[9px] font-semibold tracking-[0.07em] text-muted-foreground uppercase min-[390px]:text-[10px] min-[390px]:tracking-[0.08em]">
@@ -179,19 +225,16 @@ function Habitos() {
                   aria-label={`${done ? "Desmarcar" : "Marcar"} ${habit.name}`}
                   className={`grid h-7 w-7 shrink-0 place-items-center rounded-[9px] border transition-all duration-100 active:scale-90 ${
                     done
-                      ? "border-white bg-white text-black shadow-[0_0_0_1px_rgba(255,255,255,0.06)]"
+                      ? "border-primary/80 bg-primary text-primary-foreground shadow-[0_0_0_1px_rgba(212,168,74,0.12)]"
                       : "border-border/90 bg-transparent text-transparent hover:border-primary/40 hover:bg-primary/[0.03]"
                   }`}
                 >
                   {done ? <Check className="h-4 w-4" strokeWidth={3.1} /> : null}
                 </button>
-                <span aria-hidden="true" className="w-7 shrink-0 text-center text-[20px] leading-none">
-                  {habit.emoji ?? habitEmojiFromName(habit.name)}
-                </span>
 
                 {editing ? (
                   <form
-                    className="flex min-w-0 flex-1 items-center gap-1.5"
+                    className="flex min-w-0 flex-1 items-center gap-2"
                     onSubmit={(event) => {
                       event.preventDefault();
                       saveHabitEdit();
@@ -199,6 +242,15 @@ function Habitos() {
                   >
                     <input
                       autoFocus
+                      value={editingHabitEmoji}
+                      onChange={(event) => setEditingHabitEmoji(event.target.value)}
+                      onKeyDown={(event) => {
+                        if (event.key === "Escape") cancelHabitEdit();
+                      }}
+                      aria-label="Editar emoji do hábito"
+                      className="h-10 w-11 shrink-0 rounded-xl border border-primary/35 bg-input text-center text-[20px] leading-none outline-none focus:border-primary/70"
+                    />
+                    <input
                       value={editingHabitName}
                       onChange={(event) => setEditingHabitName(event.target.value)}
                       onKeyDown={(event) => {
@@ -216,7 +268,12 @@ function Habitos() {
                     </button>
                   </form>
                 ) : (
-                  <span className={`min-w-0 flex-1 truncate text-sm ${done ? "text-muted-foreground line-through" : "font-semibold"}`}>{habit.name}</span>
+                  <>
+                    <span aria-hidden="true" className="w-7 shrink-0 text-center text-[20px] leading-none">
+                      {habit.emoji ?? habitEmojiFromName(habit.name)}
+                    </span>
+                    <span className={`min-w-0 flex-1 truncate text-sm ${done ? "text-muted-foreground line-through" : "font-semibold"}`}>{habit.name}</span>
+                  </>
                 )}
 
                 <button
