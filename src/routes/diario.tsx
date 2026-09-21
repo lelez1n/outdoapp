@@ -140,7 +140,8 @@ function Diario() {
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0"><div className="flex items-center gap-2"><p className="truncate text-sm font-bold">{entry.title}</p>{moodInfo ? <span className="shrink-0 rounded-full border border-border bg-secondary px-2 py-0.5 font-mono text-[8px] text-muted-foreground">{moodInfo.symbol} {moodInfo.label}</span> : null}</div><p className="mt-1 flex items-center gap-1.5 font-mono text-[8px] tracking-[0.08em] text-muted-foreground uppercase"><CalendarDays className="h-3 w-3" /> {dateFormatter.format(new Date(entry.updatedAt))} · {timeFormatter.format(new Date(entry.updatedAt))}</p></div>
                 <div className="flex shrink-0 gap-1.5"><button type="button" onClick={() => openEdit(entry)} aria-label={`Editar ${entry.title}`} className="grid h-9 w-9 place-items-center rounded-xl border border-border bg-secondary text-muted-foreground"><Pencil className="h-3.5 w-3.5" /></button><button type="button" onClick={() => remove(entry)} aria-label={`Excluir ${entry.title}`} className="grid h-9 w-9 place-items-center rounded-xl border border-destructive/25 bg-destructive/[0.06] text-destructive"><Trash2 className="h-3.5 w-3.5" /></button></div>
-              </div {entry.gratitudes && entry.gratitudes.some(g => g.trim()) ? (
+              </div>
+              {entry.gratitudes && entry.gratitudes.some(g => g.trim()) ? (
                 <div className="mt-3 flex flex-wrap gap-1.5">
                   {entry.gratitudes.filter(g => g.trim()).map((g, i) => (
                     <span key={i} className="flex items-center gap-1 rounded-md bg-secondary/50 px-2 py-1 text-[10px] text-muted-foreground">
