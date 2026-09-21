@@ -2,7 +2,6 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { Check, ChevronLeft, ChevronRight, Pencil, Plus, Trash2, X } from "lucide-react";
 import { Screen, ScreenHeader, Segmented } from "@/components/Screen";
-import { OutdoGlyph, habitGlyphFromName } from "@/components/OutdoBrand";
 import { WeeklyLineChart } from "@/components/WeeklyLineChart";
 import { quoteOfDay } from "@/lib/daily-quotes";
 import {
