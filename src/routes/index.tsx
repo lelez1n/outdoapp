@@ -164,19 +164,22 @@ function Habitos() {
               aria-hidden="true"
             >
               <circle cx="50" cy="50" r="45" fill="none" stroke="var(--color-secondary)" strokeOpacity="0.42" strokeWidth="6" />
-              <circle
-                cx="50"
-                cy="50"
-                r="45"
-                fill="none"
-                stroke="var(--color-primary)"
-                strokeWidth="6"
-                strokeLinecap="round"
-                pathLength="283"
-                strokeDasharray="283"
-                strokeDashoffset={283 * (1 - completion / 100)}
-                className="transition-[stroke-dashoffset] duration-500 ease-out"
-              />
+              {completion > 0 ? (
+                <circle
+                  cx="50"
+                  cy="50"
+                  r="45"
+                  fill="none"
+                  stroke="var(--color-primary)"
+                  strokeWidth="6"
+                  strokeLinecap="round"
+                  pathLength="283"
+                  strokeDasharray="283"
+                  strokeDashoffset={283 * (1 - completion / 100)}
+                  className="transition-[stroke-dashoffset] duration-300 ease-out"
+                  style={{ willChange: "stroke-dashoffset" }}
+                />
+              ) : null}
             </svg>
             <div className="absolute inset-[7px] grid place-items-center rounded-full border border-border bg-background text-center shadow-[inset_0_0_28px_rgba(0,0,0,0.08)] min-[390px]:inset-[8px]">
               <div>
