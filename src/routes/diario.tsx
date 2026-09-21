@@ -156,8 +156,8 @@ function Diario() {
       </section>
 
       {editorOpen ? (
-        <div className="fixed inset-0 z-[80] flex items-end bg-background/82 p-3 backdrop-blur-sm sm:items-center sm:justify-center" onClick={closeEditor}>
-          <section role="dialog" aria-modal="true" aria-label={editingId ? "Editar registro" : "Novo registro"} className="nav-sheet-enter max-h-[92dvh] w-full max-w-xl overflow-y-auto rounded-[5px_22px_22px_22px] border border-primary/25 bg-card p-4 shadow-2xl" onClick={(event) => event.stopPropagation()}>
+        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-background/82 p-3 backdrop-blur-sm sm:items-center sm:justify-center" onClick={closeEditor}>
+          <section role="dialog" aria-modal="true" aria-label={editingId ? "Editar registro" : "Novo registro"} className="nav-sheet-enter max-h-[92dvh] w-full max-w-xl overflow-y-auto rounded-[22px] border border-primary/25 bg-card p-4 shadow-2xl" onClick={(event) => event.stopPropagation()}>
             <div className="flex items-center justify-between gap-3"><div><p className="outdo-eyebrow">DIÁRIO / NOTA</p><h2 className="mt-1 font-display text-xl font-extrabold">{editingId ? "Editar registro" : "Novo registro"}</h2></div><button type="button" onClick={closeEditor} aria-label="Fechar editor" className="grid h-10 w-10 place-items-center rounded-xl border border-border bg-secondary text-muted-foreground"><X className="h-4 w-4" /></button></div>
             <input value={title} maxLength={80} onChange={(event) => setTitle(event.target.value)} placeholder="Dê um título (opcional)" className="mt-4 w-full rounded-xl border border-border bg-input px-4 py-3 text-sm outline-none focus:border-primary/60" />
             <textarea autoFocus value={body} maxLength={6000} onChange={(event) => setBody(event.target.value)} placeholder="O que precisa ficar registrado?" rows={9} className="mt-2 w-full resize-none rounded-xl border border-border bg-input px-4 py-3 text-sm leading-relaxed outline-none focus:border-primary/60" />
