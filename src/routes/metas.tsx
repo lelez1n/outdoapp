@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { Archive, Pencil, Plus, Save, Trash2, X } from "lucide-react";
+import { BrDateInput } from "@/components/BrDateInput";
 import { EmptyState, Screen, ScreenHeader, Segmented } from "@/components/Screen";
 import { todayKey, uid, useStored } from "@/lib/store";
 
@@ -210,7 +211,7 @@ function Metas() {
             </div>
             <div>
               <label className="text-[10px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Prazo</label>
-              <input type="date" value={form.due} onChange={(event) => setForm({ ...form, due: event.target.value })} className="mt-2 w-full rounded-xl bg-input px-4 py-3 text-sm outline-none" />
+              <BrDateInput value={form.due} onChange={(value) => setForm({ ...form, due: value })} className="mt-2 w-full rounded-xl bg-input px-4 py-3 text-sm" aria-label="Prazo da meta" />
             </div>
           </div>
 
