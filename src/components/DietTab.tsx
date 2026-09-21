@@ -320,7 +320,7 @@ export function DietTab() {
 
   return (
     <>
-      <div className="mt-5 rounded-2xl border border-border/70 bg-card/70 p-1.5 shadow-sm"><div className="no-scrollbar flex gap-1 overflow-x-auto">
+      <div className="mt-5 rounded-2xl border border-border/70 bg-card/70 p-1.5 shadow-sm"><div className="no-scrollbar flex gap-1 overflow-x-auto pb-0.5">
         {WEEKDAYS.map((weekday, index) => {
           const date = addDays(weekStart, index);
           return (
@@ -331,7 +331,7 @@ export function DietTab() {
                 closeBuilder();
                 setDay(index);
               }}
-              className={`min-w-[58px] flex-1 rounded-xl px-2.5 py-2 text-[10px] font-semibold ${day === index ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}
+              className={`min-w-[72px] shrink-0 rounded-xl px-3 py-2.5 text-[10px] font-semibold leading-tight ${day === index ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}
             >
               <span className="block">{weekday}</span>
               <span className="mt-0.5 block text-[8px] opacity-70">{shortDate(date)}</span>
@@ -341,10 +341,10 @@ export function DietTab() {
         </div></div>
 
       <section className="gold-card mt-4 overflow-hidden p-0">
-        <div className="flex items-center justify-between gap-3">
-          <div>
+        <div className="flex min-w-0 items-start justify-between gap-3 p-4 min-[390px]:p-5">
+          <div className="min-w-0 flex-1">
             <p className="outdo-eyebrow">DIETA / HOJE</p>
-            <h2 className="mt-1 font-display text-xl font-extrabold">{WEEKDAYS[day]} · {shortDate(selectedDate)}</h2>
+            <h2 className="mt-1 break-words font-display text-lg font-extrabold leading-tight min-[390px]:text-xl">{WEEKDAYS[day]} · {shortDate(selectedDate)}</h2>
           </div>
           <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><Utensils className="h-5 w-5" /></div>
         </div>
