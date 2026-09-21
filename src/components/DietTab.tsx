@@ -678,7 +678,7 @@ export function DietTab() {
               <label className="text-[10px] text-muted-foreground">Peso (kg)<input type="number" value={body.weight} onChange={(event) => setBody({ ...body, weight: Number(event.target.value) })} className="mt-1 w-full rounded-xl bg-input px-3 py-3 text-sm outline-none" /></label>
             </div>
             <label className="mt-3 block text-[10px] text-muted-foreground">Nível de atividade<select value={body.level} onChange={(event) => setBody({ ...body, level: event.target.value })} className="mt-1 w-full rounded-xl bg-input px-3 py-3 text-sm text-foreground outline-none">{ACTIVITY_LEVELS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label>
-            <div className="mt-2 rounded-xl border border-border bg-secondary/45 px-3 py-3"><p className="text-[10px] font-bold text-foreground">{activityLevel.label}</p><p className="mt-1 text-[10px] leading-relaxed text-muted-foreground">{activityLevel.description}</p></div>
+            <div className="mt-2 rounded-xl border border-border bg-secondary/45 px-3 py-3"><p className="text-[10px] font-bold text-foreground">{activityLevel?.label ?? "Nível de atividade"}</p><p className="mt-1 text-[10px] leading-relaxed text-muted-foreground">{activityLevel?.description ?? "Selecione seu nível de atividade."}</p></div>
             <div className="mt-4 flex items-center justify-between border-t border-border pt-4">
               <div><span className="text-xs text-muted-foreground">Gasto estimado</span><p className="mt-0.5 text-[9px] text-muted-foreground">Estimativa, não diagnóstico clínico.</p></div>
               <span className="font-display text-xl font-extrabold">{Math.round(tdee)} kcal</span>

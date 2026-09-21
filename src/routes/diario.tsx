@@ -94,6 +94,10 @@ function Diario() {
     closeEditor();
   };
 
+  const remove = (entry: JournalEntry) => {
+    setEntries((current) => current.filter((item) => item.id !== entry.id));
+  };
+
   const updateGratitude = (index: number, value: string) => {
     setGratitudes((prev) => {
       const next = [...prev];

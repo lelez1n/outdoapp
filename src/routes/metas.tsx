@@ -34,6 +34,8 @@ type UnitOption = {
   example: string;
 };
 
+type GoalForm = { title: string; target: string; unit: string; due: string; image: string };
+
 const GOAL_IMAGES = [
   { id: "finance", label: "Dinheiro", tag: "FINANCEIRA", url: "https://images.unsplash.com/photo-1554224155-6726b3ff858f?auto=format&fit=crop&w=900&q=82" },
   { id: "car", label: "Carro", tag: "MATERIAL", url: "https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?auto=format&fit=crop&w=900&q=82" },
@@ -70,7 +72,7 @@ function formatValue(value: number, unit: string) {
   return `${value.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} ${unit}`;
 }
 
-const emptyForm = () => ({ title: "", target: "100", unit: "%", due: todayKey(), image: GOAL_IMAGES[2].id });
+const emptyForm = (): GoalForm => ({ title: "", target: "100", unit: "%", due: todayKey(), image: GOAL_IMAGES[2]?.id ?? "fitness" });
 
 function Metas() {
   const [goals, setGoals] = useStored<Goal[]>("goals", []);
@@ -191,7 +193,7 @@ function Metas() {
             <select value={form.unit} onChange={(event) => setForm({ ...form, unit: event.target.value })} className="mt-2 w-full rounded-xl bg-input px-4 py-3 text-sm text-foreground outline-none">
               {UNITS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
             </select>
-            <p className="mt-2 text-[10px] leading-relaxed text-muted-foreground">{selectedUnit.example}</p>
+            <p className="mt-2 text-[10px] leading-relaxed text-muted-foreground">{selectedUnit?.example ?? "Defina como o progresso será medido."}</p>
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

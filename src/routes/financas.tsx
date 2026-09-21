@@ -428,7 +428,7 @@ function Financas() {
       const summary = monthSummary(sourceTxs.filter((tx) => txMonthMatches(tx, date)));
       return {
         key: monthKey(date),
-        label: `${MONTHS[date.getMonth()].slice(0, 3)}/${String(date.getFullYear()).slice(-2)}`,
+        label: `${(MONTHS[date.getMonth()] ?? "").slice(0, 3)}/${String(date.getFullYear()).slice(-2)}`,
         ...summary,
       };
     });
@@ -539,7 +539,7 @@ function Financas() {
       amount: value,
       description,
       category: item.category === "Outros" ? description : item.category,
-      paymentMethod: item.kind === "gasto" ? editPaymentMethod : item.paymentMethod,
+      ...(item.kind === "gasto" ? { paymentMethod: editPaymentMethod } : {}),
     } : item));
     setEditingTxId(null);
   };

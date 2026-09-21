@@ -141,7 +141,7 @@ export function BottomNav() {
     const target = document
       .elementFromPoint(event.clientX, event.clientY)
       ?.closest("[data-nav-shortcut-id]") as HTMLElement | null;
-    const targetId = target?.dataset.navShortcutId as ShortcutId | undefined;
+    const targetId = target?.dataset["navShortcutId"] as ShortcutId | undefined;
     if (!targetId || targetId === id || !validShortcutIds.has(targetId)) return;
     moveShortcutTo(id, targetId);
   };
