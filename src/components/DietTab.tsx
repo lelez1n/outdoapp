@@ -358,11 +358,7 @@ export function DietTab() {
     setMeals((prev) => editingMealId
       ? prev.map((meal) => meal.id === editingMealId ? nextMeal : meal)
       : [...prev, nextMeal]);
-    if (!editingMealId) {
-      saveMealForReuse(nextMeal);
-    } else {
-      saveMealForReuse(nextMeal);
-    }
+    saveMealForReuse(nextMeal);
     setRegistered(true);
     setPlate([]);
     setCalculated(false);
