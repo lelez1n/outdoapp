@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { Archive, ChevronRight, Pencil, Plus, Save, Trash2, Trophy, X } from "lucide-react";
 import { BrDateInput } from "@/components/BrDateInput";
-import { EmptyState, Screen, ScreenHeader, Segmented } from "@/components/Screen";
+import { Screen, ScreenHeader, Segmented } from "@/components/Screen";
 import { todayKey, uid, useStored } from "@/lib/store";
 
 export const Route = createFileRoute("/metas")({
@@ -79,14 +79,17 @@ function Metas() {
   const [goals, setGoals] = useStored<Goal[]>("goals", []);
   const [tab, setTab] = useState<"ativas" | "arquivadas">("ativas");
   const [open, setOpen] = useState(false);
+  const [createDismissed, setCreateDismissed] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [progressDraft, setProgressDraft] = useState<Record<string, string>>({});
   const [form, setForm] = useState(emptyForm);
 
   const list = goals.filter((goal) => tab === "ativas" ? !goal.archived : goal.archived);
   const selectedUnit = useMemo(() => UNITS.find((option) => option.value === form.unit) ?? UNITS[0], [form.unit]);
+  const showForm = open || (!createDismissed && tab === "ativas" && goals.length === 0);
 
   const startCreate = () => {
+    setCreateDismissed(false);
     setEditingId(null);
     setForm(emptyForm());
     setOpen(true);
@@ -106,6 +109,7 @@ function Metas() {
 
   const closeForm = () => {
     setOpen(false);
+    setCreateDismissed(true);
     setEditingId(null);
     setForm(emptyForm());
   };
@@ -172,7 +176,7 @@ function Metas() {
         />
       </div>
 
-      {open ? (
+      {showForm ? (
         <form
           className="card-surface mt-5 space-y-4 p-4"
           onSubmit={(event) => {
@@ -262,17 +266,10 @@ function Metas() {
         </form>
       ) : null}
 
-      {list.length === 0 ? (
-        <EmptyState
-          message={tab === "ativas" ? "Não deixa as coisas importantes só na cabeça. Coloca uma aqui e começa a mexer." : "Nada arquivado ainda."}
-          actionLabel={tab === "ativas" ? "Colocar primeira meta no jogo" : ""}
-          onAction={tab === "ativas" ? startCreate : undefined}
-        />
-      ) : (
+      {list.length > 0 ? (
         <ul className="mt-5 grid grid-cols-1 gap-3 min-[500px]:grid-cols-2">
           {list.map((goal) => {
             const pct = goal.target > 0 ? Math.min(100, Math.round((goal.current / goal.target) * 100)) : 0;
-            const remaining = Math.max(0, goal.target - goal.current);
             const image = GOAL_IMAGES.find((item) => item.id === goal.image) ?? goalImageFromTitle(goal.title);
             return (
               <li key={goal.id} className="card-surface overflow-hidden p-0">
@@ -337,7 +334,7 @@ function Metas() {
             );
           })}
         </ul>
-      )}
+      ) : null}
     </Screen>
   );
 }
