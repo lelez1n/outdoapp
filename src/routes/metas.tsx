@@ -137,7 +137,7 @@ function Metas() {
     <Screen>
       <ScreenHeader
         title="Metas"
-        subtitle="Escolhe o que você quer tirar do papel. Coloca um número. Vai."
+        subtitle="Escolhe o que você quer tirar do papel. Coloca um número e executa."
         action={
           <button type="button" onClick={startCreate} className="flex items-center gap-2 rounded-xl bg-secondary px-4 py-3 text-sm font-medium">
             <Plus className="h-4 w-4" /> Nova meta
@@ -262,7 +262,7 @@ function Metas() {
             </div>
           </div>
 
-          <button type="submit" className="outdo-primary-button w-full rounded-xl py-3 text-sm">{editingId ? "Salvar meta" : "Colocar no jogo"}</button>
+          <button type="submit" className="outdo-primary-button w-full rounded-xl py-3 text-sm">{editingId ? "Salvar meta" : "Colocar em jogo"}</button>
         </form>
       ) : null}
 
