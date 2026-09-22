@@ -54,7 +54,7 @@ function presetMeta(minutes: number) {
   if (minutes === 25) {
     return {
       label: "Sprint",
-      description: "Comece sem negociar com a distração.",
+      description: "Pra destravar e começar.",
       Icon: Zap,
     };
   }
@@ -62,7 +62,7 @@ function presetMeta(minutes: number) {
   if (minutes === 50) {
     return {
       label: "Deep Work",
-      description: "Para entrar no trabalho de verdade.",
+      description: "Pra entrar de verdade na tarefa.",
       Icon: Target,
     };
   }
@@ -70,7 +70,7 @@ function presetMeta(minutes: number) {
   if (minutes === 90) {
     return {
       label: "Imersão",
-      description: "Para blocos longos de atenção.",
+      description: "Quando 25 minutos já não dão conta.",
       Icon: Flame,
     };
   }
@@ -223,10 +223,10 @@ function Foco() {
           <div>
             <p className="outdo-eyebrow">PROTEJA SEU TEMPO</p>
             <h2 className="mt-1 font-display text-xl font-extrabold tracking-tight sm:text-2xl">
-              Foco é uma habilidade.
+              Agora é hora de fazer.
             </h2>
             <p className="mt-1.5 max-w-[270px] text-xs leading-relaxed text-muted-foreground">
-              Entre na sessão, esqueça o relógio e deixe a Outdo contar o tempo.
+              Escolhe o bloco. Dá o play. O resto é execução.
             </p>
           </div>
 
@@ -269,7 +269,7 @@ function Foco() {
                 pathLength="100"
                 strokeDasharray="100"
                 strokeDashoffset={100 - progress}
-                className="transition-[stroke-dashoffset] duration-300 ease-out"
+                className="transition-[stroke-dashoffset,opacity] duration-300 ease-out" style={{ opacity: progress > 0 ? 1 : 0 }}
               />
             </svg>
 
@@ -457,10 +457,10 @@ function Foco() {
           <div>
             <p className="outdo-eyebrow">META DE HOJE</p>
             <h2 className="mt-1 font-display text-lg font-extrabold">
-              Proteja 60 minutos.
+              Bate 60 minutos hoje?
             </h2>
             <p className="mt-1 text-[10px] leading-relaxed text-muted-foreground">
-              Um bloco de foco por vez.
+              Um bloco por vez. Sem inventar moda.
             </p>
           </div>
 
@@ -491,7 +491,7 @@ function Foco() {
 
           <p className="mt-2 text-[9px] text-muted-foreground">
             {minutesToGoal > 0
-              ? `Faltam ${minutesToGoal} min para completar sua meta de hoje.`
+              ? `Ainda faltam ${minutesToGoal} min. Dá pra resolver isso.`
               : "Meta de hoje concluída. Continue enquanto fizer sentido."}
           </p>
         </div>
@@ -513,7 +513,7 @@ function Foco() {
             </div>
           </div>
           <p className="mt-3 text-[10px] leading-relaxed text-muted-foreground">
-            Um pouco de foco todos os dias constrói uma sequência que fica visível.
+            A sequência não aparece sozinha. Você constrói ela sessão por sessão.
           </p>
         </div>
 
