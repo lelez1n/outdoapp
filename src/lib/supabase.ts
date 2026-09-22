@@ -18,16 +18,45 @@ export type Entitlements = {
   finance_ai: boolean;
 };
 
-export async function getCurrentEntitlements(): Promise<Entitlements> {
-  const { data: sessionData } = await supabase.auth.getSession();
-  if (!sessionData.session) return { authenticated: false, app: false, finance_ai: false };
+const ACCESS_REQUEST_TIMEOUT_MS = 8000;
 
-  const { data, error } = await supabase.rpc("current_entitlements");
-  if (error || !data || typeof data !== "object") {
+function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T | null> {
+  return new Promise((resolve) => {
+    const timer = window.setTimeout(() => resolve(null), timeoutMs);
+
+    promise
+      .then((value) => {
+        window.clearTimeout(timer);
+        resolve(value);
+      })
+      .catch(() => {
+        window.clearTimeout(timer);
+        resolve(null);
+      });
+  });
+}
+
+export async function getCurrentEntitlements(): Promise<Entitlements> {
+  const sessionResult = await withTimeout(
+    supabase.auth.getSession(),
+    ACCESS_REQUEST_TIMEOUT_MS,
+  );
+
+  const sessionData = sessionResult?.data;
+  if (!sessionData?.session) {
+    return { authenticated: false, app: false, finance_ai: false };
+  }
+
+  const entitlementResult = await withTimeout(
+    supabase.rpc("current_entitlements"),
+    ACCESS_REQUEST_TIMEOUT_MS,
+  );
+
+  if (!entitlementResult || entitlementResult.error || !entitlementResult.data || typeof entitlementResult.data !== "object") {
     return { authenticated: true, app: false, finance_ai: false };
   }
 
-  const value = data as Record<string, unknown>;
+  const value = entitlementResult.data as Record<string, unknown>;
   return {
     authenticated: value["authenticated"] === true,
     app: value["app"] === true,
