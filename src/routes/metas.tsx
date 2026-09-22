@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
-import { Archive, Pencil, Plus, Save, Trash2, X } from "lucide-react";
+import { Archive, ChevronRight, Pencil, Plus, Save, Trash2, Trophy, X } from "lucide-react";
 import { BrDateInput } from "@/components/BrDateInput";
 import { EmptyState, Screen, ScreenHeader, Segmented } from "@/components/Screen";
 import { todayKey, uid, useStored } from "@/lib/store";
@@ -35,23 +35,26 @@ type UnitOption = {
 };
 
 const GOAL_IMAGES = [
-  { id: "finance", label: "Dinheiro", tag: "FINANCEIRA", url: "https://images.unsplash.com/photo-1554224155-6726b3ff858f?auto=format&fit=crop&w=900&q=82" },
-  { id: "car", label: "Carro", tag: "MATERIAL", url: "https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?auto=format&fit=crop&w=900&q=82" },
-  { id: "fitness", label: "Shape", tag: "PESSOAL", url: "https://images.unsplash.com/photo-1581009146145-b5ef050c2e1e?auto=format&fit=crop&w=900&q=82" },
-  { id: "travel", label: "Viagem", tag: "EXPERIÊNCIA", url: "https://images.unsplash.com/photo-1469474968028-56623f02e42e?auto=format&fit=crop&w=900&q=82" },
-  { id: "home", label: "Casa", tag: "PATRIMÔNIO", url: "https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=900&q=82" },
-  { id: "study", label: "Estudo", tag: "PESSOAL", url: "https://images.unsplash.com/photo-1497633762265-9d179a990aa6?auto=format&fit=crop&w=900&q=82" },
+  { id: "travel", label: "Viagem", tag: "EXPERIÊNCIA", url: "https://images.unsplash.com/photo-1469474968028-56623f02e42e?auto=format&fit=crop&w=1000&q=85" },
+  { id: "car", label: "Carro", tag: "CONQUISTA", url: "https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?auto=format&fit=crop&w=1000&q=85" },
+  { id: "money", label: "Dinheiro", tag: "FINANCEIRA", url: "https://images.unsplash.com/photo-1554224155-6726b3ff858f?auto=format&fit=crop&w=1000&q=85" },
+  { id: "body", label: "Corpo", tag: "PESSOAL", url: "https://images.unsplash.com/photo-1581009146145-b5ef050c2e1e?auto=format&fit=crop&w=1000&q=85" },
+  { id: "home", label: "Casa", tag: "PATRIMÔNIO", url: "https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=1000&q=85" },
+  { id: "study", label: "Estudo", tag: "APRENDIZADO", url: "https://images.unsplash.com/photo-1497633762265-9d179a990aa6?auto=format&fit=crop&w=1000&q=85" },
+  { id: "career", label: "Carreira", tag: "TRABALHO", url: "https://images.unsplash.com/photo-1497366754035-f200968a6e72?auto=format&fit=crop&w=1000&q=85" },
+  { id: "lifestyle", label: "Estilo de vida", tag: "VIDA", url: "https://images.unsplash.com/photo-1500534623283-312aade485b7?auto=format&fit=crop&w=1000&q=85" },
 ] as const;
 
 function goalImageFromTitle(title: string) {
   const normalized = title.trim().toLocaleLowerCase();
-  if (/dinheiro|finan|econom|reserva|juntar|guardar/.test(normalized)) return GOAL_IMAGES[0];
+  if (/dinheiro|finan|econom|reserva|juntar|guardar|invest/.test(normalized)) return GOAL_IMAGES[2];
   if (/carro|auto|veículo|veiculo|moto/.test(normalized)) return GOAL_IMAGES[1];
-  if (/shape|corpo|peso|kg|trein|academ|muscula/.test(normalized)) return GOAL_IMAGES[2];
-  if (/viagem|viajar|férias|ferias|praia|passagem/.test(normalized)) return GOAL_IMAGES[3];
-  if (/casa|apartamento|apto|moradia|lar/.test(normalized)) return GOAL_IMAGES[4];
-  if (/estud|faculdade|curso|prova|livro/.test(normalized)) return GOAL_IMAGES[5];
-  return GOAL_IMAGES[2];
+  if (/viagem|viajar|férias|ferias|praia|passagem|intercâmbio|intercambio/.test(normalized)) return GOAL_IMAGES[0];
+  if (/shape|corpo|peso|kg|trein|academ|muscula|corrida|correr/.test(normalized)) return GOAL_IMAGES[3];
+  if (/casa|apartamento|apto|moradia|lar|móveis|moveis/.test(normalized)) return GOAL_IMAGES[4];
+  if (/estud|faculdade|curso|prova|livro|aprender|certifica/.test(normalized)) return GOAL_IMAGES[5];
+  if (/trabalho|trabalhar|carreira|negócio|negocio|empresa|projeto|startup|vender|vendas/.test(normalized)) return GOAL_IMAGES[6];
+  return GOAL_IMAGES[7];
 }
 
 const UNITS: UnitOption[] = [
@@ -70,7 +73,7 @@ function formatValue(value: number, unit: string) {
   return `${value.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} ${unit}`;
 }
 
-const emptyForm = () => ({ title: "", target: "100", unit: "%", due: todayKey(), image: GOAL_IMAGES[2].id });
+const emptyForm = () => ({ title: "", target: "100", unit: "%", due: todayKey(), image: GOAL_IMAGES[0].id });
 
 function Metas() {
   const [goals, setGoals] = useStored<Goal[]>("goals", []);
@@ -130,13 +133,36 @@ function Metas() {
     <Screen>
       <ScreenHeader
         title="Metas"
-        subtitle="Defina o alvo, escolha como medir e acompanhe o que já avançou."
+        subtitle="Escolhe o que você quer tirar do papel. Coloca um número. Vai."
         action={
           <button type="button" onClick={startCreate} className="flex items-center gap-2 rounded-xl bg-secondary px-4 py-3 text-sm font-medium">
             <Plus className="h-4 w-4" /> Nova meta
           </button>
         }
       />
+
+      {goals.length > 0 ? (
+        <div className="mt-4 grid grid-cols-2 gap-2">
+          <div className="card-surface flex items-center gap-2.5 px-3.5 py-3">
+            <Trophy className="h-4 w-4 text-primary" />
+            <div>
+              <p className="text-[9px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">EM JOGO</p>
+              <p className="mt-0.5 font-display text-base font-extrabold">
+                {goals.filter((goal) => !goal.archived).length} {goals.filter((goal) => !goal.archived).length === 1 ? "meta" : "metas"}
+              </p>
+            </div>
+          </div>
+          <div className="card-surface flex items-center gap-2.5 px-3.5 py-3">
+            <ChevronRight className="h-4 w-4 text-primary" />
+            <div>
+              <p className="text-[9px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">BATIDAS</p>
+              <p className="mt-0.5 font-display text-base font-extrabold">
+                {goals.filter((goal) => goal.current >= goal.target).length}
+              </p>
+            </div>
+          </div>
+        </div>
+      ) : null}
 
       <div className="mt-4">
         <Segmented
@@ -170,14 +196,14 @@ function Metas() {
         >
           <div className="flex items-center justify-between gap-3">
             <div>
-              <p className="outdo-eyebrow">{editingId ? "AJUSTAR META" : "NOVA META"}</p>
-              <h2 className="mt-1 font-display text-lg font-extrabold">{editingId ? "Editar meta" : "Defina seu próximo alvo"}</h2>
+              <p className="outdo-eyebrow">{editingId ? "AJUSTAR ALVO" : "TIRAR DO PAPEL"}</p>
+              <h2 className="mt-1 font-display text-lg font-extrabold">{editingId ? "Mexe no que precisar." : "Qual é a próxima?"}</h2>
             </div>
             <button type="button" onClick={closeForm} aria-label="Fechar" className="grid h-9 w-9 place-items-center rounded-xl bg-secondary text-muted-foreground"><X className="h-4 w-4" /></button>
           </div>
 
           <div>
-            <label className="text-[10px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">O que você quer alcançar?</label>
+            <label className="text-[10px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Dá um nome pra meta</label>
             <input
               value={form.title}
               onChange={(event) => setForm({ ...form, title: event.target.value })}
@@ -187,7 +213,7 @@ function Metas() {
           </div>
 
           <div>
-            <label className="text-[10px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Como você vai medir essa meta?</label>
+            <label className="text-[10px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Como você vai saber que chegou?</label>
             <select value={form.unit} onChange={(event) => setForm({ ...form, unit: event.target.value })} className="mt-2 w-full rounded-xl bg-input px-4 py-3 text-sm text-foreground outline-none">
               {UNITS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
             </select>
@@ -196,7 +222,7 @@ function Metas() {
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
-              <label className="text-[10px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Meta final</label>
+              <label className="text-[10px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Onde você quer chegar?</label>
               <div className="mt-2 flex items-center gap-2 rounded-xl bg-input px-4 py-3">
                 {form.unit === "R$" ? <span className="text-sm text-muted-foreground">R$</span> : null}
                 <input
@@ -210,14 +236,14 @@ function Metas() {
               </div>
             </div>
             <div>
-              <label className="text-[10px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Prazo</label>
+              <label className="text-[10px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Até quando?</label>
               <BrDateInput value={form.due} onChange={(value) => setForm({ ...form, due: value })} className="mt-2 w-full rounded-xl bg-input px-4 py-3 text-sm" aria-label="Prazo da meta" />
             </div>
           </div>
 
           <div>
-            <label className="text-[10px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Imagem da meta</label>
-            <div className="mt-2 grid grid-cols-3 gap-2">
+            <label className="text-[10px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Escolhe uma capa</label>
+            <div className="mt-2 grid grid-cols-4 gap-2">
               {GOAL_IMAGES.map((option) => (
                 <button
                   key={option.id}
@@ -225,21 +251,21 @@ function Metas() {
                   onClick={() => setForm({ ...form, image: option.id })}
                   className={`group overflow-hidden rounded-xl border text-left transition-all ${form.image === option.id ? "border-primary ring-2 ring-primary/20" : "border-border"}`}
                 >
-                  <img src={option.url} alt={option.label} className="h-20 w-full object-cover" />
+                  <img src={option.url} alt={option.label} className="h-20 w-full object-cover transition-transform duration-200 group-hover:scale-105" />
                   <span className={`block px-2 py-1.5 text-[9px] font-semibold ${form.image === option.id ? "text-primary" : "text-muted-foreground"}`}>{option.label}</span>
                 </button>
               ))}
             </div>
           </div>
 
-          <button type="submit" className="outdo-primary-button w-full rounded-xl py-3 text-sm">{editingId ? "Salvar alterações" : "Criar meta"}</button>
+          <button type="submit" className="outdo-primary-button w-full rounded-xl py-3 text-sm">{editingId ? "Salvar meta" : "Colocar no jogo"}</button>
         </form>
       ) : null}
 
       {list.length === 0 ? (
         <EmptyState
-          message={tab === "ativas" ? "Nenhuma meta ainda. Crie uma e acompanhe o progresso por um número que faça sentido para você." : "Nada arquivado ainda."}
-          actionLabel={tab === "ativas" ? "Criar primeira meta" : ""}
+          message={tab === "ativas" ? "Não deixa as coisas importantes só na cabeça. Coloca uma aqui e começa a mexer." : "Nada arquivado ainda."}
+          actionLabel={tab === "ativas" ? "Colocar primeira meta no jogo" : ""}
           onAction={tab === "ativas" ? startCreate : undefined}
         />
       ) : (
@@ -250,9 +276,9 @@ function Metas() {
             const image = GOAL_IMAGES.find((item) => item.id === goal.image) ?? goalImageFromTitle(goal.title);
             return (
               <li key={goal.id} className="card-surface overflow-hidden p-0">
-                <div className="relative h-40 w-full overflow-hidden bg-secondary min-[500px]:h-36">
-                  <img src={image.url} alt="" className="h-full w-full object-cover" loading="lazy" />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/10 to-transparent" />
+                <div className="relative h-44 w-full overflow-hidden bg-secondary min-[500px]:h-40">
+                  <img src={image.url} alt="" className="h-full w-full object-cover transition-transform duration-500 hover:scale-[1.02]" loading="lazy" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent" />
                   <div className="absolute inset-x-0 bottom-0 p-4">
                     <span className="rounded-full bg-black/40 px-2 py-1 text-[8px] font-bold tracking-[0.08em] text-white backdrop-blur">{image.tag}</span>
                     <p className="mt-2 break-words text-lg font-extrabold leading-tight text-white">{goal.title}</p>
@@ -267,19 +293,19 @@ function Metas() {
                 <div className="p-4">
                   <div className="flex items-end justify-between gap-3">
                     <div className="min-w-0">
-                      <p className="text-[10px] font-semibold text-muted-foreground">PROGRESSO</p>
+                      <p className="text-[10px] font-semibold text-muted-foreground">ANDAMENTO</p>
                       <p className="mt-1 break-words font-display text-xl font-extrabold">{formatValue(goal.current, goal.unit)} <span className="text-xs font-semibold text-muted-foreground">/ {formatValue(goal.target, goal.unit)}</span></p>
                     </div>
                     <span className="shrink-0 rounded-full border border-primary/20 bg-primary/5 px-2.5 py-1 text-[10px] font-bold text-primary">{pct}%</span>
                   </div>
 
                   <div className="mt-3 h-2 overflow-hidden rounded-full bg-secondary">
-                    <div className="h-full rounded-full bg-primary transition-[width] duration-200" style={{ width: `${pct}%` }} />
+                    <div className="h-full rounded-full bg-primary transition-[width] duration-300" style={{ width: `${pct}%` }} />
                   </div>
 
                   {!goal.archived ? (
                     <div className="mt-3 rounded-xl border border-border bg-background/45 p-3">
-                      <label className="text-[10px] font-semibold text-muted-foreground">Atualize seu progresso</label>
+                      <label className="text-[10px] font-semibold text-muted-foreground">Quanto já andou?</label>
                       <div className="mt-2 flex gap-2">
                         <div className="flex min-w-0 flex-1 items-center gap-2 rounded-xl bg-input px-3">
                           {goal.unit === "R$" ? <span className="text-xs text-muted-foreground">R$</span> : null}
