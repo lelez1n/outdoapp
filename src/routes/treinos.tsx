@@ -76,7 +76,7 @@ function Treinos() {
 
   return (
     <Screen>
-      <ScreenHeader eyebrow="BODY / TRAINING" title="Treino" />
+      <ScreenHeader eyebrow={tab === "treino" ? "BODY / TRAINING" : "BODY / NUTRITION"} title={tab === "treino" ? "Treino" : "Dieta"} />
       <div className="mt-4">
         <Segmented
           value={tab}
