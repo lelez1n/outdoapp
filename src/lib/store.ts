@@ -79,12 +79,12 @@ async function readUserKv(userId: string, key: string): Promise<UserKvReadResult
   const active = userKvReadQueues.get(cacheKey);
   if (active) return active;
 
-  const request = supabase
+  const request = Promise.resolve(supabase
     .from("user_kv")
     .select("value,updated_at")
     .eq("user_id", userId)
     .eq("key", key)
-    .maybeSingle()
+    .maybeSingle())
     .then((result) => {
       if (!result.error && result.data?.value !== undefined) {
         userKvValueCache.set(cacheKey, { value: result.data.value, fetchedAt: Date.now() });

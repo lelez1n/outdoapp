@@ -303,7 +303,7 @@ function TreinoTab() {
           >
             <Plus className="h-4 w-4" />
           </button>
-        </div>
+        </div></div>
       </section>
 
       <div className="mt-4 space-y-3">
