@@ -143,7 +143,7 @@ function enqueueUserKvWrite(userId: string, key: string, value: unknown, pending
   userKvWriteQueues.set(queueKey, next);
   void next
     .catch((error) => {
-      console.error(`Outdo: não foi possível sincronizar ${key}`, error);
+      console.error("Outdo: não foi possível sincronizar %s", key, error);
     })
     .finally(() => {
       if (userKvWriteQueues.get(queueKey) === next) userKvWriteQueues.delete(queueKey);

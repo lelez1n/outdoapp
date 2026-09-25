@@ -211,7 +211,7 @@ async function requestMealAnalysis(providers: AiProvider[], image: string) {
       if (!response.ok) {
         lastStatus = response.status;
         lastBody = await response.text();
-        console.error(`Meal analysis ${provider.name} error`, response.status, lastBody);
+        console.error("Meal analysis %s error", provider.name, response.status, lastBody);
         continue;
       }
 
@@ -220,7 +220,7 @@ async function requestMealAnalysis(providers: AiProvider[], image: string) {
       if (!outputText) {
         lastStatus = 502;
         lastBody = "provider returned no output_text";
-        console.error(`Meal analysis ${provider.name} returned no output text`, payload);
+        console.error("Meal analysis %s returned no output text", provider.name, payload);
         continue;
       }
 
@@ -230,7 +230,7 @@ async function requestMealAnalysis(providers: AiProvider[], image: string) {
       if (normalized.usable && normalized.protein === 0 && normalized.carbs === 0 && normalized.fat === 0) {
         lastStatus = 502;
         lastBody = "visible meal returned zero macros";
-        console.error(`Meal analysis ${provider.name} returned zero macros for usable meal`, normalized);
+        console.error("Meal analysis %s returned zero macros for usable meal", provider.name, normalized);
         continue;
       }
 
@@ -238,7 +238,7 @@ async function requestMealAnalysis(providers: AiProvider[], image: string) {
     } catch (error) {
       lastStatus = 500;
       lastBody = error instanceof Error ? error.message : String(error);
-      console.error(`Meal analysis ${provider.name} failed`, error);
+      console.error("Meal analysis %s failed", provider.name, error);
     }
   }
 
