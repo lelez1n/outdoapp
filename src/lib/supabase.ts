@@ -16,15 +16,16 @@ export type Entitlements = {
   authenticated: boolean;
   app: boolean;
   finance_ai: boolean;
+  challenge: boolean;
 };
 
 const ACCESS_REQUEST_TIMEOUT_MS = 8000;
 
-function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T | null> {
+function withTimeout<T>(promise: PromiseLike<T>, timeoutMs: number): Promise<T | null> {
   return new Promise((resolve) => {
     const timer = window.setTimeout(() => resolve(null), timeoutMs);
 
-    promise
+    Promise.resolve(promise)
       .then((value) => {
         window.clearTimeout(timer);
         resolve(value);
@@ -44,7 +45,7 @@ export async function getCurrentEntitlements(): Promise<Entitlements> {
 
   const sessionData = sessionResult?.data;
   if (!sessionData?.session) {
-    return { authenticated: false, app: false, finance_ai: false };
+    return { authenticated: false, app: false, finance_ai: false, challenge: false };
   }
 
   const entitlementResult = await withTimeout(
@@ -53,7 +54,7 @@ export async function getCurrentEntitlements(): Promise<Entitlements> {
   );
 
   if (!entitlementResult || entitlementResult.error || !entitlementResult.data || typeof entitlementResult.data !== "object") {
-    return { authenticated: true, app: false, finance_ai: false };
+    return { authenticated: true, app: false, finance_ai: false, challenge: false };
   }
 
   const value = entitlementResult.data as Record<string, unknown>;
@@ -61,5 +62,6 @@ export async function getCurrentEntitlements(): Promise<Entitlements> {
     authenticated: value["authenticated"] === true,
     app: value["app"] === true,
     finance_ai: value["finance_ai"] === true,
+    challenge: value["challenge"] === true,
   };
 }

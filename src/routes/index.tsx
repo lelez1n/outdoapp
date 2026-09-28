@@ -1,9 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Check, ChevronLeft, ChevronRight, Pencil, Plus, Trash2, X } from "lucide-react";
 import { Screen, ScreenHeader, Segmented } from "@/components/Screen";
 import { WeeklyLineChart } from "@/components/WeeklyLineChart";
 import { quoteOfDay } from "@/lib/daily-quotes";
+import { syncChallengeState, type ChallengeState, type StoredHabit } from "@/lib/challenge";
 import {
   SHORT_MONTHS,
   WEEKDAYS,
@@ -24,7 +25,7 @@ export const Route = createFileRoute("/")({
   component: Habitos,
 });
 
-type Habit = { id: string; name: string; emoji?: string };
+type Habit = StoredHabit;
 type Log = Record<string, string[]>;
 
 const DEFAULT_HABITS: Habit[] = [
@@ -74,14 +75,22 @@ function habitSignal(pct: number) {
 }
 
 function Habitos() {
-  const [habits, setHabits] = useStored<Habit[]>("habits", DEFAULT_HABITS);
-  const [log, setLog] = useStored<Log>("habitLog", {});
+  const [habits, setHabits, habitsLoaded] = useStored<Habit[]>("habits", DEFAULT_HABITS);
+  const [log, setLog, logLoaded] = useStored<Log>("habitLog", {});
+  const [challengeState, setChallengeState, challengeLoaded] = useStored<ChallengeState | null>("challengeState", null);
   const [view, setView] = useState<"hoje" | "semana">("hoje");
   const [weekOffset, setWeekOffset] = useState(0);
   const [novo, setNovo] = useState("");
   const [editingHabitId, setEditingHabitId] = useState<string | null>(null);
   const [editingHabitName, setEditingHabitName] = useState("");
   const [editingHabitEmoji, setEditingHabitEmoji] = useState("");
+
+  useEffect(() => {
+    if (!habitsLoaded || !logLoaded || !challengeLoaded || !challengeState || challengeState.status !== "active") return;
+    const synced = syncChallengeState(challengeState, habits, log);
+    if (JSON.stringify(synced.state) !== JSON.stringify(challengeState)) setChallengeState(synced.state);
+    if (synced.changed) setHabits(synced.habits);
+  }, [challengeLoaded, challengeState, habits, habitsLoaded, log, logLoaded, setChallengeState, setHabits]);
 
   const today = todayKey();
   const doneToday = log[today] ?? [];
@@ -278,7 +287,15 @@ function Habitos() {
                     <span aria-hidden="true" className="w-7 shrink-0 text-center text-[20px] leading-none">
                       {habit.emoji ?? habitEmojiFromName(habit.name)}
                     </span>
-                    <span className={`min-w-0 flex-1 truncate text-sm ${done ? "text-muted-foreground line-through" : "font-semibold"}`}>{habit.name}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className={`block truncate text-sm ${done ? "text-muted-foreground line-through" : "font-semibold"}`}>{habit.name}</span>
+                      {habit.challenge ? (
+                        <span className="mt-0.5 flex min-w-0 items-center gap-1.5">
+                          <span className="shrink-0 rounded-full border border-primary/20 bg-primary/[0.06] px-1.5 py-0.5 font-mono text-[7px] font-bold text-primary">DESAFIO</span>
+                          <span className="truncate text-[8px] text-muted-foreground">hoje {habit.challenge.target}</span>
+                        </span>
+                      ) : null}
+                    </span>
                   </>
                 )}
 

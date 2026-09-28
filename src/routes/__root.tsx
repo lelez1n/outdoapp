@@ -25,8 +25,10 @@ import { getAccessState, useAccessState } from "../lib/access-guard";
 import { supabase } from "../lib/supabase";
 import { setStoredSessionUserId, useStored } from "../lib/store";
 
-const FINANCE_CHECKOUT_ID = "CA05E47C4";
-const FINANCE_CHECKOUT_PENDING_KEY = "outdo-finance-checkout-pending";
+const CHECKOUTS = [
+  { id: "CA05E47C4", entitlement: "finance_ai" as const, pendingKey: "outdo-finance-checkout-pending" },
+  { id: "C5BC54C29", entitlement: "challenge" as const, pendingKey: "outdo-challenge-checkout-pending" },
+] as const;
 
 function setBootShield(visible: boolean) {
   if (typeof document === "undefined") return;
@@ -191,15 +193,15 @@ function RootComponent() {
     let cancelled = false;
     let validating = false;
     let lastValidation = 0;
-    const financeRetryTimers = new Set<number>();
+    const checkoutRetryTimers = new Set<number>();
 
-    const financeCheckoutPending = () => {
-      try { return sessionStorage.getItem(FINANCE_CHECKOUT_PENDING_KEY) === "1"; }
+    const checkoutPending = (pendingKey: string) => {
+      try { return sessionStorage.getItem(pendingKey) === "1"; }
       catch { return false; }
     };
 
-    const clearFinanceCheckoutPending = () => {
-      try { sessionStorage.removeItem(FINANCE_CHECKOUT_PENDING_KEY); }
+    const clearCheckoutPending = (pendingKey: string) => {
+      try { sessionStorage.removeItem(pendingKey); }
       catch { /* session storage is best effort */ }
     };
 
@@ -210,27 +212,29 @@ function RootComponent() {
       try {
         const nextAccess = await getAccessState();
         lastValidation = Date.now();
-        if (nextAccess.finance_ai) clearFinanceCheckoutPending();
+        CHECKOUTS.forEach(({ entitlement, pendingKey }) => {
+          if (nextAccess[entitlement]) clearCheckoutPending(pendingKey);
+        });
         if (!cancelled && markFresh) setFreshAccessChecked(true);
       } finally {
         validating = false;
       }
     };
 
-    const clearFinanceRetries = () => {
-      financeRetryTimers.forEach((timer) => window.clearTimeout(timer));
-      financeRetryTimers.clear();
+    const clearCheckoutRetries = () => {
+      checkoutRetryTimers.forEach((timer) => window.clearTimeout(timer));
+      checkoutRetryTimers.clear();
     };
 
-    const scheduleFinanceRefresh = () => {
-      if (!financeCheckoutPending()) return;
-      clearFinanceRetries();
+    const scheduleCheckoutRefresh = () => {
+      if (!CHECKOUTS.some(({ pendingKey }) => checkoutPending(pendingKey))) return;
+      clearCheckoutRetries();
       [450, 1300, 2800, 5200, 9000].forEach((delay) => {
         const timer = window.setTimeout(() => {
-          financeRetryTimers.delete(timer);
+          checkoutRetryTimers.delete(timer);
           void validate(true, true);
         }, delay);
-        financeRetryTimers.add(timer);
+        checkoutRetryTimers.add(timer);
       });
     };
 
@@ -238,8 +242,10 @@ function RootComponent() {
       const target = event.target;
       if (!(target instanceof Element)) return;
       const anchor = target.closest("a[href]") as HTMLAnchorElement | null;
-      if (!anchor || !anchor.href.includes(FINANCE_CHECKOUT_ID)) return;
-      try { sessionStorage.setItem(FINANCE_CHECKOUT_PENDING_KEY, "1"); }
+      if (!anchor) return;
+      const checkout = CHECKOUTS.find(({ id }) => anchor.href.includes(id));
+      if (!checkout) return;
+      try { sessionStorage.setItem(checkout.pendingKey, "1"); }
       catch { /* session storage is best effort */ }
     };
 
@@ -257,12 +263,12 @@ function RootComponent() {
 
     const revalidateIfNeeded = () => {
       void validate(false, true);
-      scheduleFinanceRefresh();
+      scheduleCheckoutRefresh();
     };
     const onVisibility = () => {
       if (document.visibilityState !== "visible") return;
       void validate(false, true);
-      scheduleFinanceRefresh();
+      scheduleCheckoutRefresh();
     };
     const onPageHide = () => {
       setBootShield(true);
@@ -273,7 +279,7 @@ function RootComponent() {
       setBootShield(true);
       setFreshAccessChecked(false);
       void validate(true, true);
-      scheduleFinanceRefresh();
+      scheduleCheckoutRefresh();
     };
 
     document.addEventListener("click", onExternalCheckoutClick, true);
@@ -281,11 +287,11 @@ function RootComponent() {
     window.addEventListener("pagehide", onPageHide);
     window.addEventListener("pageshow", onPageShow);
     document.addEventListener("visibilitychange", onVisibility);
-    scheduleFinanceRefresh();
+    scheduleCheckoutRefresh();
 
     return () => {
       cancelled = true;
-      clearFinanceRetries();
+      clearCheckoutRetries();
       listener.subscription.unsubscribe();
       document.removeEventListener("click", onExternalCheckoutClick, true);
       window.removeEventListener("focus", revalidateIfNeeded);
@@ -343,7 +349,7 @@ function RootComponent() {
       else globalThis.clearTimeout(id);
     };
 
-    const primaryTimer = scheduleIdle(() => preload(["/tarefas", "/sono", "/foco", "/metas"]), 1800);
+    const primaryTimer = scheduleIdle(() => preload(["/tarefas", "/sono", "/foco", "/metas", "/desafio"]), 1800);
     const secondaryTimer = scheduleIdle(() => preload(["/treinos", "/financas", "/mapa", "/diario", "/temas", "/sugestoes", "/perfil", "/recompensas"]), 4500);
 
     return () => {

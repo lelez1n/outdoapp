@@ -2,7 +2,7 @@
 
 ## Regra de acesso
 
-O aplicativo só aceita conta cujo e-mail tenha uma compra válida do produto principal. O módulo `finance_ai` só é liberado quando esse mesmo comprador também tiver adquirido o produto usado como order bump de Controle Financeiro + IA Financeira, ou quando comprar esse módulo posteriormente dentro do app.
+O aplicativo só aceita conta cujo e-mail tenha uma compra válida do produto principal. Os módulos `finance_ai` e `challenge` são liberados separadamente quando o comprador adquire o respectivo order bump ou checkout avulso.
 
 A fonte de verdade para autorização dentro do Outdo é sempre o servidor. Nunca usar `localStorage`, parâmetros de URL, esconder botão no front-end ou uma flag enviada pelo navegador para decidir acesso pago.
 
@@ -30,7 +30,8 @@ O navegador nunca consulta LastLink diretamente e nunca recebe segredos da integ
 4. O servidor salva o evento de forma idempotente usando o `Id` único do webhook.
 5. O servidor percorre `Data.Products`.
 6. Se houver `LASTLINK_MAIN_PRODUCT_ID`, libera `app = active`.
-7. Se houver `LASTLINK_FINANCE_AI_PRODUCT_ID`, libera também `finance_ai = active`.
+7. Se houver o produto `Controle + IA Financeira`, libera também `finance_ai = active`.
+8. Se houver o produto `Desafio Outdo` (produto Lastlink reaproveitado de “Raízes da Fé”), libera `challenge = active`.
 8. O usuário nunca escolhe esses acessos no navegador. Eles vêm apenas do banco.
 
 ## Fluxo do login
@@ -54,7 +55,7 @@ O navegador nunca consulta LastLink diretamente e nunca recebe segredos da integ
 5. Com `finance_ai = active`, o módulo de Controle Financeiro + IA Financeira é liberado integralmente.
 6. A autorização deve ser revalidada em rotas e APIs sensíveis. Não basta validar uma vez no login.
 
-## Finanças como order bump e compra avulsa
+## Produtos pagos separados
 
 O order bump e a compra avulsa dentro do aplicativo devem conceder o mesmo entitlement: `finance_ai`.
 
@@ -66,6 +67,13 @@ Para quem não comprou o order bump:
 - depois da compra, o webhook libera `finance_ai` automaticamente para o mesmo e-mail.
 
 Para quem já comprou o order bump, o módulo abre normalmente sem CTA de compra.
+
+O Desafio usa exatamente o mesmo fluxo com o entitlement `challenge`:
+
+- produto Lastlink: `f2cc9b33-7b46-4925-a89d-583067db8c91`;
+- checkout avulso: `https://lastlink.com/p/C5BC54C29/checkout-payment/`;
+- o app revalida a compra ao abrir, recuperar foco, voltar à aba visível e entrar em `/desafio`;
+- dados do desafio usam chaves `challenge*` em `user_kv` e têm uma política RLS restritiva que exige o entitlement.
 
 ## Identificação do order bump
 
@@ -129,18 +137,15 @@ Com RLS correta, Leandro não consegue consultar registros de Lucas nem mesmo al
 - sessão revogada quando o acesso principal for revogado;
 - rotas privadas validadas no servidor, não apenas com redirect em React.
 
-## Variáveis pendentes
+## IDs e checkouts configurados
 
-Preencher antes de ativar o bloqueio real:
+- Outdo principal: `736c7b94-2715-46c5-84d0-2f712af9d206`
+- Controle + IA Financeira: `e0d01a18-4c93-47a3-a299-d0459e46a600`
+- Desafio Outdo (“Raízes da Fé”): `f2cc9b33-7b46-4925-a89d-583067db8c91`
+- checkout avulso do Desafio: `https://lastlink.com/p/C5BC54C29/checkout-payment/`
 
-- `LASTLINK_MAIN_PRODUCT_ID=`
-- `LASTLINK_FINANCE_AI_PRODUCT_ID=`
-- `FINANCE_AI_STANDALONE_CHECKOUT_URL=`
-- `LASTLINK_WEBHOOK_SECRET=`
-- credenciais do backend/autenticação
+O segredo do webhook continua armazenado apenas no servidor/banco e não deve ser documentado no repositório.
 
 ## Estado atual
 
-A rota `/acesso` já possui a experiência visual de primeiro acesso/login. O servidor já aplica headers defensivos e a análise de refeição por IA mantém a chave fora do navegador, com verificação de origem e rate limit básico.
-
-O bloqueio real do aplicativo, o isolamento multiusuário e o entitlement do módulo financeiro **ainda não devem ser considerados ativos** enquanto banco, autenticação, RLS, webhook e IDs dos produtos não estiverem configurados. Hoje ainda existem dados em `localStorage` e rotas que podem ser abertas sem autenticação real. Isso precisa ser concluído antes de escalar tráfego pago.
+O bloqueio real do aplicativo e dos módulos `finance_ai` e `challenge` está ativo. A fonte de verdade é `purchase_entitlements`, consolidada em `customer_access` pela função `recompute_customer_access`. O webhook aceita eventos com `Data.Products[]` e com `Data.Product`, é idempotente pelo ID do evento e limita revogações ao produto informado para proteger pedidos com order bump.

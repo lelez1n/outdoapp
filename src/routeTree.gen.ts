@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AcessoRouteImport } from './routes/acesso'
+import { Route as DesafioRouteImport } from './routes/desafio'
 import { Route as DiarioRouteImport } from './routes/diario'
 import { Route as FinancasRouteImport } from './routes/financas'
 import { Route as FocoRouteImport } from './routes/foco'
@@ -33,6 +34,11 @@ const IndexRoute = IndexRouteImport.update({
 const AcessoRoute = AcessoRouteImport.update({
   id: '/acesso',
   path: '/acesso',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DesafioRoute = DesafioRouteImport.update({
+  id: '/desafio',
+  path: '/desafio',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DiarioRoute = DiarioRouteImport.update({
@@ -104,6 +110,7 @@ const ApiWebhooksLastlinkRoute = ApiWebhooksLastlinkRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/acesso': typeof AcessoRoute
+  '/desafio': typeof DesafioRoute
   '/diario': typeof DiarioRoute
   '/financas': typeof FinancasRoute
   '/foco': typeof FocoRoute
@@ -121,6 +128,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/acesso': typeof AcessoRoute
+  '/desafio': typeof DesafioRoute
   '/diario': typeof DiarioRoute
   '/financas': typeof FinancasRoute
   '/foco': typeof FocoRoute
@@ -139,6 +147,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/acesso': typeof AcessoRoute
+  '/desafio': typeof DesafioRoute
   '/diario': typeof DiarioRoute
   '/financas': typeof FinancasRoute
   '/foco': typeof FocoRoute
@@ -158,6 +167,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/acesso'
+    | '/desafio'
     | '/diario'
     | '/financas'
     | '/foco'
@@ -175,6 +185,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/acesso'
+    | '/desafio'
     | '/diario'
     | '/financas'
     | '/foco'
@@ -192,6 +203,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/acesso'
+    | '/desafio'
     | '/diario'
     | '/financas'
     | '/foco'
@@ -210,6 +222,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AcessoRoute: typeof AcessoRoute
+  DesafioRoute: typeof DesafioRoute
   DiarioRoute: typeof DiarioRoute
   FinancasRoute: typeof FinancasRoute
   FocoRoute: typeof FocoRoute
@@ -239,6 +252,13 @@ declare module '@tanstack/react-router' {
       path: '/acesso'
       fullPath: '/acesso'
       preLoaderRoute: typeof AcessoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/desafio': {
+      id: '/desafio'
+      path: '/desafio'
+      fullPath: '/desafio'
+      preLoaderRoute: typeof DesafioRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/diario': {
@@ -338,6 +358,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AcessoRoute: AcessoRoute,
+  DesafioRoute: DesafioRoute,
   DiarioRoute: DiarioRoute,
   FinancasRoute: FinancasRoute,
   FocoRoute: FocoRoute,

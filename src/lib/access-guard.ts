@@ -9,6 +9,7 @@ const EMPTY_ACCESS: AccessState = Object.freeze({
   authenticated: false,
   app: false,
   finance_ai: false,
+  challenge: false,
 });
 
 let snapshot: AccessState = EMPTY_ACCESS;

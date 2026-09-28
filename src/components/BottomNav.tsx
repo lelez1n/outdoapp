@@ -13,6 +13,7 @@ type ShortcutId =
   | "financas"
   | "metas"
   | "diario"
+  | "desafio"
   | "recompensas"
   | "perfil";
 
@@ -41,6 +42,7 @@ const shortcutModules: NavItem[] = [
   { id: "financas", to: "/financas", label: "Finanças", detail: "Controle + IA", glyph: "finance" },
   { id: "metas", to: "/metas", label: "Metas", detail: "Progresso visível", glyph: "goal" },
   { id: "diario", to: "/diario", label: "Diário", detail: "Notas e reflexões privadas", glyph: "journal" },
+  { id: "desafio", to: "/desafio", label: "Desafio", detail: "Warm Up ao Monk Mode", glyph: "challenge" },
   { id: "recompensas", to: "/recompensas", label: "Recompensas", detail: "Marcos de consistência", glyph: "reward" },
   { id: "perfil", to: "/perfil", label: "Perfil", detail: "Conta e preferências", glyph: "profile" },
 ];
@@ -67,6 +69,10 @@ export function BottomNav() {
   const [shortcuts, setShortcuts, shortcutsLoaded] = useStored<ShortcutId[]>("navShortcuts", DEFAULT_SHORTCUTS);
   const [navV2Migrated, setNavV2Migrated, navV2Loaded] = useStored("navLayoutV2", false);
   const access = useAccessState();
+  const isPreviewOnly = (id: ShortcutId) => access.ready && (
+    (id === "financas" && !access.finance_ai)
+    || (id === "desafio" && !access.challenge)
+  );
 
   useEffect(() => {
     if (!shortcutsLoaded || !navV2Loaded || navV2Migrated) return;
@@ -181,7 +187,7 @@ export function BottomNav() {
                 {selectedItems.length ? (
                   <div className="mt-3 space-y-2">
                     {selectedItems.map((item, index) => {
-                      const previewOnly = item.id === "financas" && access.ready && !access.finance_ai;
+                      const previewOnly = isPreviewOnly(item.id);
                       const dragging = draggingId === item.id;
                       return (
                         <div
@@ -228,7 +234,7 @@ export function BottomNav() {
                 <p className="mt-4 px-1 text-[9px] font-semibold tracking-[0.12em] text-muted-foreground uppercase">Adicionar módulo</p>
                 <div className="mt-2 grid grid-cols-2 gap-2">
                   {shortcutModules.filter((item) => !selectedIds.includes(item.id)).map((item) => {
-                    const previewOnly = item.id === "financas" && access.ready && !access.finance_ai;
+                    const previewOnly = isPreviewOnly(item.id);
                     const full = selectedItems.length >= MAX_SHORTCUTS;
                     return (
                       <button key={item.id} type="button" disabled={full} onClick={() => toggleShortcut(item.id)} className="relative rounded-[4px_14px_14px_14px] border border-border bg-background/65 p-3 text-left hover:border-primary/30 active:scale-[0.985] disabled:opacity-40">
@@ -261,7 +267,10 @@ export function BottomNav() {
 
                 <div className="grid grid-cols-2 gap-2">
                   {moreItems.map(({ key, to, label, detail, glyph }, index) => {
-                    const previewOnly = to === "/financas" && access.ready && !access.finance_ai;
+                    const previewOnly = access.ready && (
+                      (to === "/financas" && !access.finance_ai)
+                      || (to === "/desafio" && !access.challenge)
+                    );
                     return (
                       <Link key={key} to={to as any} preload="intent" onClick={closeSheet} className="group relative overflow-hidden rounded-[4px_15px_15px_15px] border border-border bg-background/65 p-3.5 hover:border-primary/35 hover:bg-primary/5 active:scale-[0.985]">
                         {previewOnly ? <span className="absolute right-2 top-2 grid h-5 w-5 place-items-center rounded-full bg-primary/10 text-primary"><LockKeyhole className="h-3 w-3" /></span> : <span className="absolute right-2 top-2 font-mono text-[8px] text-muted-foreground/55">{String(index + 1).padStart(2, "0")}</span>}
@@ -287,7 +296,7 @@ export function BottomNav() {
             </Link>
 
             {selectedItems.map(({ id, to, label, glyph }) => {
-              const previewOnly = id === "financas" && access.ready && !access.finance_ai;
+              const previewOnly = isPreviewOnly(id);
               return (
                 <Link key={id} to={to as any} preload="intent" className="group relative flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-[3px_14px_14px_14px] py-2.5 font-mono text-muted-foreground active:scale-[0.97] data-[status=active]:bg-primary/10 data-[status=active]:text-primary">
                   {previewOnly ? <LockKeyhole className="absolute right-[16%] top-1.5 h-2.5 w-2.5 text-primary" /> : null}
