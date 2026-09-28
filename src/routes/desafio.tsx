@@ -6,6 +6,8 @@ import {
   ChevronRight,
   CircleHelp,
   Clock3,
+  Crown,
+  Flame,
   LockKeyhole,
   Medal,
   Pencil,
@@ -16,6 +18,7 @@ import {
   Trash2,
   Trophy,
   X,
+  type LucideIcon,
 } from "lucide-react";
 import { Screen, ScreenHeader } from "@/components/Screen";
 import { getAccessState, useAccessState } from "@/lib/access-guard";
@@ -64,6 +67,12 @@ const DEFAULT_ANSWERS: ChallengeAnswers = {
   secondary: [],
   freeMinutes: 60,
 };
+
+const LEVEL_MEDALS: Array<{ color: string; Icon: LucideIcon }> = [
+  { color: "#E96A3A", Icon: Flame },
+  { color: "#8DB7E8", Icon: ShieldCheck },
+  { color: "#9A7BFF", Icon: Crown },
+];
 
 function sameState(left: ChallengeState, right: ChallengeState) {
   return JSON.stringify(left) === JSON.stringify(right);
@@ -227,10 +236,18 @@ function Questions({ initial, onCancel, onReview }: { initial: ChallengeAnswers 
 
   const togglePriority = (priority: ChallengePriority) => {
     const key = priority.rank === "primary" ? "primary" : "secondary";
+    const other = priority.rank === "primary" ? "secondary" : "primary";
+    // Built-in kinds match by kind; each custom "Outro" is its own item.
+    const sameItem = (item: ChallengePriority) => priority.kind === "other"
+      ? item.kind === "other" && (item.id === priority.id || normalizeChallengeName(item.name) === normalizeChallengeName(priority.name))
+      : item.kind === priority.kind;
     setAnswers((current) => {
       const list = current[key];
-      const active = list.some((item) => item.id === priority.id || (priority.kind !== "other" && item.kind === priority.kind));
-      return { ...current, [key]: active ? list.filter((item) => item.id !== priority.id && item.kind !== priority.kind) : [...list, priority].slice(0, 2) };
+      const active = list.some(sameItem);
+      if (active) return { ...current, [key]: list.filter((item) => !sameItem(item)) };
+      if (list.length >= 2) return current;
+      // A priority can't be both primary and secondary.
+      return { ...current, [key]: [...list, priority], [other]: current[other].filter((item) => !sameItem(item)) };
     });
   };
 
@@ -247,10 +264,10 @@ function Questions({ initial, onCancel, onReview }: { initial: ChallengeAnswers 
           {step === 0 ? (
             <>
               <p className="outdo-eyebrow">SEU RITMO / MANHÃ</p>
-              <h2 className="mt-2 font-display text-2xl font-extrabold">Que horas você acorda?</h2>
-              <div className="mt-5 grid grid-cols-2 gap-3">
-                <label className="text-[10px] text-muted-foreground">Hoje<input type="time" value={answers.wakeCurrent} onChange={(event) => setAnswers({ ...answers, wakeCurrent: event.target.value })} className="mt-1 w-full rounded-xl border border-border bg-input px-3 py-3 text-base font-bold text-foreground outline-none focus:border-primary/60" /></label>
-                <label className="text-[10px] text-muted-foreground">Quero acordar<input type="time" value={answers.wakeGoal} onChange={(event) => setAnswers({ ...answers, wakeGoal: event.target.value })} className="mt-1 w-full rounded-xl border border-border bg-input px-3 py-3 text-base font-bold text-foreground outline-none focus:border-primary/60" /></label>
+              <h2 className="mt-2 font-display text-2xl font-extrabold">Seu horário de acordar</h2>
+              <div className="mt-5 grid gap-3">
+                <label className="text-xs font-semibold text-muted-foreground">Que horas você acorda hoje?<input type="time" value={answers.wakeCurrent} onChange={(event) => setAnswers({ ...answers, wakeCurrent: event.target.value })} className="mt-1 w-full rounded-xl border border-border bg-input px-3 py-3 text-base font-bold text-foreground outline-none focus:border-primary/60" /></label>
+                <label className="text-xs font-semibold text-muted-foreground">Que horas você quer acordar?<input type="time" value={answers.wakeGoal} onChange={(event) => setAnswers({ ...answers, wakeGoal: event.target.value })} className="mt-1 w-full rounded-xl border border-border bg-input px-3 py-3 text-base font-bold text-foreground outline-none focus:border-primary/60" /></label>
               </div>
             </>
           ) : null}
@@ -258,10 +275,10 @@ function Questions({ initial, onCancel, onReview }: { initial: ChallengeAnswers 
           {step === 1 ? (
             <>
               <p className="outdo-eyebrow">SEU RITMO / NOITE</p>
-              <h2 className="mt-2 font-display text-2xl font-extrabold">Que horas você dorme?</h2>
-              <div className="mt-5 grid grid-cols-2 gap-3">
-                <label className="text-[10px] text-muted-foreground">Hoje<input type="time" value={answers.sleepCurrent} onChange={(event) => setAnswers({ ...answers, sleepCurrent: event.target.value })} className="mt-1 w-full rounded-xl border border-border bg-input px-3 py-3 text-base font-bold text-foreground outline-none focus:border-primary/60" /></label>
-                <label className="text-[10px] text-muted-foreground">Quero dormir<input type="time" value={answers.sleepGoal} onChange={(event) => setAnswers({ ...answers, sleepGoal: event.target.value })} className="mt-1 w-full rounded-xl border border-border bg-input px-3 py-3 text-base font-bold text-foreground outline-none focus:border-primary/60" /></label>
+              <h2 className="mt-2 font-display text-2xl font-extrabold">Seu horário de dormir</h2>
+              <div className="mt-5 grid gap-3">
+                <label className="text-xs font-semibold text-muted-foreground">Que horas você dorme hoje?<input type="time" value={answers.sleepCurrent} onChange={(event) => setAnswers({ ...answers, sleepCurrent: event.target.value })} className="mt-1 w-full rounded-xl border border-border bg-input px-3 py-3 text-base font-bold text-foreground outline-none focus:border-primary/60" /></label>
+                <label className="text-xs font-semibold text-muted-foreground">Que horas você quer dormir?<input type="time" value={answers.sleepGoal} onChange={(event) => setAnswers({ ...answers, sleepGoal: event.target.value })} className="mt-1 w-full rounded-xl border border-border bg-input px-3 py-3 text-base font-bold text-foreground outline-none focus:border-primary/60" /></label>
               </div>
             </>
           ) : null}
@@ -321,7 +338,9 @@ function Questions({ initial, onCancel, onReview }: { initial: ChallengeAnswers 
               rank: custom.rank,
               ...(custom.detail.trim() ? { detail: custom.detail.trim() } : {}),
             };
-            togglePriority(priority);
+            const name = normalizeChallengeName(priority.name);
+            const duplicate = [...answers.primary, ...answers.secondary].some((item) => normalizeChallengeName(item.name) === name);
+            if (!duplicate) togglePriority(priority);
             setCustom(null);
           }}
         />
@@ -366,9 +385,9 @@ function Review({ answers, initialBlueprint, onBack, onStart }: {
                   <input value={template.name} maxLength={24} onChange={(event) => updateTemplate(template.slotId, (item) => ({ ...item, name: capitalizeFirst(event.target.value) }))} className="w-full bg-transparent text-sm font-bold outline-none focus:text-primary" />
                   {template.measure === "time" ? (
                     <label className="mt-2 flex items-center gap-2 text-[10px] text-muted-foreground">Meta inicial<input type="number" min="1" max="180" value={template.startOverrideMinutes ?? plan.minutes} onChange={(event) => updateTemplate(template.slotId, (item) => ({ ...item, startOverrideMinutes: Math.max(1, Number(event.target.value) || 1) }))} className="w-20 rounded-lg border border-border bg-input px-2 py-1.5 text-xs font-bold text-foreground outline-none focus:border-primary/60" /> min</label>
-                  ) : (
-                    <label className="mt-2 flex items-center gap-2 text-[10px] text-muted-foreground">Meta<input value={template.targetOverride ?? plan.target} maxLength={24} onChange={(event) => updateTemplate(template.slotId, (item) => ({ ...item, targetOverride: event.target.value }))} className="min-w-0 flex-1 rounded-lg border border-border bg-input px-2 py-1.5 text-xs font-bold text-foreground outline-none focus:border-primary/60" /></label>
-                  )}
+                  ) : plan.detail ? (
+                    <p className="mt-2 truncate text-[10px] text-muted-foreground">{plan.detail}</p>
+                  ) : null}
                 </div>
                 {fixed ? <span className="rounded-full border border-primary/20 bg-primary/5 px-2 py-1 font-mono text-[8px] font-bold text-primary">FIXO</span> : (
                   <button type="button" onClick={() => setBlueprint((current) => current.filter((item) => item.slotId !== template.slotId))} aria-label={`Remover ${template.name}`} className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive"><Trash2 className="h-3.5 w-3.5" /></button>
@@ -471,7 +490,7 @@ function ActiveChallenge({ state, habits, log, onToggle, onAbandon, onRedo }: {
             return (
               <button key={habit.id} type="button" onClick={() => onToggle(habit.id)} className={`card-surface flex w-full items-center gap-3 p-3.5 text-left ${checked ? "border-primary/30 bg-primary/[0.045]" : ""}`}>
                 <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-border font-mono text-[9px] text-muted-foreground">{String(index + 1).padStart(2, "0")}</span>
-                <span className="min-w-0 flex-1"><span className={`block truncate text-sm font-semibold ${checked ? "text-muted-foreground line-through" : ""}`}>{habit.name}</span><span className="mt-0.5 block truncate text-[9px] text-muted-foreground">hoje {plan.target}{plan.detail ? ` · ${plan.detail}` : ""}</span></span>
+                <span className="min-w-0 flex-1"><span className={`block truncate text-sm font-semibold ${checked ? "text-muted-foreground line-through" : ""}`}>{habit.name}</span>{plan.target || plan.detail ? <span className="mt-0.5 block truncate text-[9px] text-muted-foreground">{[plan.target ? `hoje ${plan.target}` : "", plan.detail ?? ""].filter(Boolean).join(" · ")}</span> : null}</span>
                 <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-lg border ${checked ? "border-primary bg-primary text-primary-foreground" : "border-border"}`}>{checked ? <Check className="h-4 w-4" strokeWidth={3} /> : null}</span>
               </button>
             );
@@ -485,7 +504,17 @@ function ActiveChallenge({ state, habits, log, onToggle, onAbandon, onRedo }: {
         <div className="mt-4 grid grid-cols-3 gap-2">
           {CHALLENGE_LEVELS.map((item, index) => {
             const earned = state.medals.some((medal) => medal.level === item.name);
-            return <div key={item.name} className={`rounded-[4px_13px_13px_13px] border p-3 text-center ${earned ? "border-primary/35 bg-primary/10" : "border-border bg-background/45 opacity-55"}`}><Trophy className={`mx-auto h-5 w-5 ${earned ? "text-primary" : "text-muted-foreground"}`} /><p className="mt-2 truncate font-mono text-[8px] font-bold">{item.name}</p><p className="mt-1 text-[8px] text-muted-foreground">{index === 0 ? "7D" : index === 1 ? "21D" : "30D"}</p></div>;
+            const { color, Icon } = LEVEL_MEDALS[index]!;
+            // Same diamond medal as Recompensas.
+            return (
+              <div key={item.name} className={`rounded-[4px_13px_13px_13px] border p-3 text-center ${earned ? "border-primary/25" : "border-border bg-background/45 opacity-75"}`}>
+                <div className="relative mx-auto mt-1 grid h-11 w-11 rotate-45 place-items-center rounded-[14px] border" style={{ borderColor: earned ? color : "var(--color-border)", background: earned ? `linear-gradient(135deg, color-mix(in oklab, ${color} 24%, var(--color-card)), var(--color-card))` : "var(--color-secondary)", color: earned ? color : "var(--color-muted-foreground)" }}>
+                  {earned ? <Icon className="h-4 w-4 -rotate-45" /> : <LockKeyhole className="h-3.5 w-3.5 -rotate-45" />}
+                </div>
+                <p className="mt-3 truncate font-mono text-[8px] font-bold">{item.name}</p>
+                <p className="mt-1 text-[8px] text-muted-foreground">{earned ? "Liberada" : `${item.days}D`}</p>
+              </div>
+            );
           })}
         </div>
       </section>
@@ -504,7 +533,7 @@ function Confirmation({ mode, onCancel, onConfirm }: { mode: "abandon" | "redo";
       <section className="card-surface w-full max-w-sm p-5" onClick={(event) => event.stopPropagation()}>
         <p className="outdo-eyebrow">CONFIRMAÇÃO</p>
         <h3 className="mt-2 font-display text-xl font-extrabold">{mode === "abandon" ? "Abandonar este desafio?" : "Montar um novo desafio?"}</h3>
-        <p className="mt-2 text-xs leading-relaxed text-muted-foreground">Seu histórico e suas medalhas permanecem salvos. Os hábitos continuam na Home, mas perdem a etiqueta Desafio.</p>
+        <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{mode === "abandon" ? "Seu histórico e suas medalhas permanecem salvos. Os hábitos continuam na Home, mas perdem a etiqueta Desafio." : "O desafio atual continua até você começar o novo. Histórico e medalhas permanecem salvos."}</p>
         <div className="mt-5 grid grid-cols-2 gap-2"><button type="button" onClick={onCancel} className="rounded-xl border border-border bg-secondary py-3 text-xs font-bold">Cancelar</button><button type="button" onClick={onConfirm} className="outdo-primary-button py-3 text-xs">Confirmar</button></div>
       </section>
     </div>
@@ -514,6 +543,7 @@ function Confirmation({ mode, onCancel, onConfirm }: { mode: "abandon" | "redo";
 function Desafio() {
   const access = useAccessState();
   const locked = access.ready && !access.challenge;
+  const unlocked = access.ready && access.challenge;
   const [view, setView] = useState<View>("overview");
   const [showInfo, setShowInfo] = useState(false);
   const [confirmMode, setConfirmMode] = useState<"abandon" | "redo" | null>(null);
@@ -534,7 +564,7 @@ function Desafio() {
   }, [habits, habitsLoaded, log, logLoaded, setHabits, setState, state, stateLoaded]);
 
   const beginQuestions = () => {
-    if (locked) return;
+    if (!unlocked) return;
     setReviewAnswers(null);
     setReviewBlueprint([]);
     setView("questions");
@@ -547,23 +577,35 @@ function Desafio() {
   };
 
   const start = (blueprint: ChallengeTemplate[]) => {
-    if (!reviewAnswers || !habitsLoaded) return;
+    if (!unlocked || !reviewAnswers || !habitsLoaded) return;
     const created = createChallengeState(reviewAnswers, blueprint);
+    // "Refazer perguntas" keeps the current challenge running until the new one starts.
+    const replacing = state?.status === "active" ? state : null;
+    const previousHistory = replacing
+      ? [...replacing.history, { id: crypto.randomUUID(), type: "abandoned" as const, level: CHALLENGE_LEVELS[replacing.levelIndex]!.name, date: todayKey(), note: "Desafio refeito com novas respostas." }]
+      : state?.history ?? [];
     const nextState: ChallengeState = state
       ? {
           ...created,
           medals: [...state.medals],
-          history: [...state.history, ...created.history],
+          history: [...previousHistory, ...created.history],
         }
       : created;
-    const applied = applyChallengePlans(habits, nextState);
+    const baseHabits = replacing ? detachChallenge(habits, replacing.id) : habits;
+    const applied = applyChallengePlans(baseHabits, nextState);
     setSavedAnswers(reviewAnswers);
     setHabits(applied.habits);
     setState({ ...nextState, links: applied.links });
     setView("overview");
   };
 
-  const archiveCurrent = (redo: boolean) => {
+  const confirm = (mode: "abandon" | "redo") => {
+    setConfirmMode(null);
+    if (mode === "redo") beginQuestions();
+    else archiveCurrent();
+  };
+
+  const archiveCurrent = () => {
     if (!state) return;
     const level = CHALLENGE_LEVELS[state.levelIndex]!.name;
     setHabits(detachChallenge(habits, state.id));
@@ -573,8 +615,6 @@ function Desafio() {
       status: "abandoned",
       history: [...state.history, { id: crypto.randomUUID(), type: "abandoned", level, date: todayKey(), note: "Desafio abandonado." }],
     });
-    setConfirmMode(null);
-    if (redo) beginQuestions();
   };
 
   const toggle = (habitId: string) => {
@@ -610,7 +650,7 @@ function Desafio() {
           <p className="outdo-eyebrow mt-4">{complete ? "DESAFIO CONCLUÍDO" : "PRONTO PARA COMEÇAR"}</p>
           <h2 className="mt-2 font-display text-2xl font-extrabold">{complete ? "Você chegou ao Monk Mode." : "Sua rotina vira um plano."}</h2>
           <p className="mx-auto mt-2 max-w-sm text-xs leading-relaxed text-muted-foreground">{complete ? "As medalhas e o histórico continuam salvos. Quando quiser, monte um novo desafio." : "Responda cinco perguntas. O Outdo ajusta os hábitos, o tempo e a dificuldade."}</p>
-          <button type="button" onClick={beginQuestions} disabled={!answersLoaded || !stateLoaded || !habitsLoaded} className="outdo-primary-button mt-5 w-full py-3.5 text-sm disabled:opacity-35">{savedAnswers || state ? "Refazer perguntas" : "Começar meu desafio"}</button>
+          <button type="button" onClick={beginQuestions} disabled={!unlocked || !answersLoaded || !stateLoaded || !habitsLoaded} className="outdo-primary-button mt-5 w-full py-3.5 text-sm disabled:opacity-35">{savedAnswers || state ? "Refazer perguntas" : "Começar meu desafio"}</button>
         </section>
       ) : null}
 
@@ -618,7 +658,7 @@ function Desafio() {
       {!locked && view === "review" && reviewAnswers ? <Review answers={reviewAnswers} initialBlueprint={reviewBlueprint} onBack={() => setView("questions")} onStart={start} /> : null}
 
       {showInfo ? <HowItWorks locked={locked} onClose={() => setShowInfo(false)} onStart={() => { setShowInfo(false); beginQuestions(); }} /> : null}
-      {confirmMode ? <Confirmation mode={confirmMode} onCancel={() => setConfirmMode(null)} onConfirm={() => archiveCurrent(confirmMode === "redo")} /> : null}
+      {confirmMode ? <Confirmation mode={confirmMode} onCancel={() => setConfirmMode(null)} onConfirm={() => confirm(confirmMode)} /> : null}
     </Screen>
   );
 }

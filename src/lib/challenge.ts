@@ -129,18 +129,27 @@ function timeAnchors(kind: PriorityKind, rank: PriorityRank): [number, number, n
   };
 
   if (kind === "other") return rank === "primary" ? [10, 20, 30, 40] : [5, 10, 15, 20];
-  if (kind === "focus") return rank === "primary" ? [25, 25, 50, 75] : [15, 20, 25, 25];
+  // Primary focus is counted in 25-min sessions (1 → 2 → 3); see minutesFor.
+  if (kind === "focus") return rank === "primary" ? [1, 1, 2, 3] : [15, 20, 25, 25];
   if (kind === "money") return [0, 0, 0, 0];
   return values[kind][rank];
 }
 
+const FOCUS_SESSION_MINUTES = 25;
+
 function minutesFor(template: ChallengeTemplate, levelIndex: number, day: number) {
   const anchors = timeAnchors(template.kind, template.rank);
-  if (template.startOverrideMinutes && anchors[0] > 0) anchors[0] = template.startOverrideMinutes;
+  const focusSessions = template.kind === "focus" && template.rank === "primary";
+  if (template.startOverrideMinutes && anchors[0] > 0 && !focusSessions) anchors[0] = template.startOverrideMinutes;
   const progress = levelProgress(levelIndex, day);
-  if (levelIndex === 0) return lerp(anchors[0], anchors[1], progress);
-  if (levelIndex === 1) return lerp(anchors[1], anchors[2], progress);
-  return lerp(anchors[2], anchors[3], progress);
+  const value = levelIndex === 0
+    ? lerp(anchors[0], anchors[1], progress)
+    : levelIndex === 1
+      ? lerp(anchors[1], anchors[2], progress)
+      : lerp(anchors[2], anchors[3], progress);
+  if (!focusSessions) return value;
+  const sessionMinutes = template.startOverrideMinutes ?? FOCUS_SESSION_MINUTES;
+  return value * sessionMinutes;
 }
 
 function titleForPriority(priority: Pick<ChallengePriority, "kind" | "name">) {
@@ -154,25 +163,24 @@ function titleForPriority(priority: Pick<ChallengePriority, "kind" | "name">) {
 }
 
 function focusTarget(minutes: number, rank: PriorityRank) {
-  if (rank === "secondary") return `${minutes} min`;
-  const sessions = minutes >= 63 ? 3 : minutes >= 38 ? 2 : 1;
+  if (rank === "secondary") return `1 sessão de ${minutes} min`;
+  const sessions = clamp(Math.round(minutes / FOCUS_SESSION_MINUTES), 1, 3);
   const perSession = Math.max(1, Math.round(minutes / sessions));
   return sessions === 1 ? `1 sessão de ${perSession} min` : `${sessions} sessões de ${perSession} min`;
 }
 
 function priorityPlan(template: ChallengeTemplate, levelIndex: number, day: number): ChallengePlan {
   const minutes = template.measure === "time" ? minutesFor(template, levelIndex, day) : 0;
+  // Check-off habits have no daily target, so the habit list shows only the name.
   const target = template.targetOverride
-    ?? (template.kind === "money"
-      ? "anotar os gastos"
-      : template.measure === "done"
-        ? "feito / não feito"
-        : template.kind === "focus"
-          ? focusTarget(minutes, template.rank)
-          : `${minutes} min`);
+    ?? (template.measure === "done"
+      ? ""
+      : template.kind === "focus"
+        ? focusTarget(minutes, template.rank)
+        : `${minutes} min`);
 
   const detail = template.kind === "money" && levelIndex >= 1
-    ? "E revisar a semana no domingo"
+    ? "e revisar a semana no domingo"
     : template.detail;
 
   return {
@@ -264,7 +272,6 @@ export function createBlueprint(answers: ChallengeAnswers): ChallengeTemplate[] 
       name: "Beber 3L de água",
       measure: "done" as const,
       rank: "secondary" as const,
-      targetOverride: "3 L",
     },
   ];
 }
@@ -276,7 +283,7 @@ export function buildChallengePlans(state: Pick<ChallengeState, "answers" | "blu
         slotId: "water",
         name: template.name,
         ...(template.detail ? { detail: template.detail } : {}),
-        target: template.targetOverride ?? "3 L",
+        target: "",
         minutes: 0,
         rank: "system" as const,
         kind: "water" as const,
@@ -291,7 +298,7 @@ export function buildChallengePlans(state: Pick<ChallengeState, "answers" | "blu
       {
         slotId: "wake",
         name: `Acordar até ${progressiveClock(state.answers.wakeCurrent, state.answers.wakeGoal, state.day)}`,
-        target: progressiveClock(state.answers.wakeCurrent, state.answers.wakeGoal, state.day),
+        target: "",
         minutes: 0,
         rank: "system",
         kind: "wake",
@@ -300,7 +307,7 @@ export function buildChallengePlans(state: Pick<ChallengeState, "answers" | "blu
       {
         slotId: "social",
         name: "Sem redes sociais na 1ª hora do dia",
-        target: "1ª hora protegida",
+        target: "",
         minutes: 0,
         rank: "system",
         kind: "social",
@@ -315,7 +322,7 @@ export function buildChallengePlans(state: Pick<ChallengeState, "answers" | "blu
       {
         slotId: "sleep",
         name: `Dormir até ${progressiveClock(state.answers.sleepCurrent, state.answers.sleepGoal, state.day)}`,
-        target: progressiveClock(state.answers.sleepCurrent, state.answers.sleepGoal, state.day),
+        target: "",
         minutes: 0,
         rank: "system",
         kind: "sleep",
@@ -359,6 +366,8 @@ function emojiForPlan(plan: ChallengePlan) {
   return "⚡";
 }
 
+const CLOCK_NAME = /^(Acordar|Dormir) até \d{2}:\d{2}$/;
+
 export function applyChallengePlans(
   habits: StoredHabit[],
   state: ChallengeState,
@@ -389,8 +398,12 @@ export function applyChallengePlans(
 
     if (index >= 0) {
       const existing = next[index]!;
+      // Wake/sleep names carry today's time ("Acordar até 06:45"), so they follow the
+      // plan unless the user renamed the habit to something else.
+      const autoClockName = CLOCK_NAME.test(existing.name) && (plan.kind === "wake" || plan.kind === "sleep");
       const keepEditedName = existing.challenge?.challengeId === state.id
-        && existing.challenge.slotId === plan.slotId;
+        && existing.challenge.slotId === plan.slotId
+        && !autoClockName;
       next[index] = { ...existing, name: keepEditedName ? existing.name : plan.name, challenge: meta };
       links[plan.slotId] = existing.id;
     } else {
@@ -410,6 +423,15 @@ export function applyChallengePlans(
 export function detachChallenge(habits: StoredHabit[], challengeId: string) {
   return habits.map((habit) => {
     if (habit.challenge?.challengeId !== challengeId) return habit;
+    const next = { ...habit };
+    delete next.challenge;
+    return next;
+  });
+}
+
+export function detachAllChallengeTags(habits: StoredHabit[]) {
+  return habits.map((habit) => {
+    if (!habit.challenge) return habit;
     const next = { ...habit };
     delete next.challenge;
     return next;
@@ -438,7 +460,7 @@ export function syncChallengeState(
     return { state: { ...original, links: applied.links }, habits: applied.habits, changed: applied.changed };
   }
 
-  let state: ChallengeState = { ...original, links: { ...original.links }, history: [...original.history], medals: [...original.medals] };
+  const state: ChallengeState = { ...original, links: { ...original.links }, history: [...original.history], medals: [...original.medals] };
   let nextHabits = habits;
   let changed = false;
 

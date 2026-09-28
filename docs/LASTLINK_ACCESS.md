@@ -148,4 +148,4 @@ O segredo do webhook continua armazenado apenas no servidor/banco e não deve se
 
 ## Estado atual
 
-O bloqueio real do aplicativo e dos módulos `finance_ai` e `challenge` está ativo. A fonte de verdade é `purchase_entitlements`, consolidada em `customer_access` pela função `recompute_customer_access`. O webhook aceita eventos com `Data.Products[]` e com `Data.Product`, é idempotente pelo ID do evento e limita revogações ao produto informado para proteger pedidos com order bump.
+O bloqueio real do aplicativo e dos módulos `finance_ai` e `challenge` está ativo. A fonte de verdade é `purchase_entitlements`, consolidada em `customer_access` pela função `recompute_customer_access`. O webhook aceita eventos com `Data.Products[]` e com `Data.Product`, é idempotente pela chave `Id` do evento + IDs dos produtos (um reenvio idêntico é ignorado; eventos separados por produto que reaproveitem o mesmo `Id` são processados) e limita revogações ao produto informado para proteger pedidos com order bump.

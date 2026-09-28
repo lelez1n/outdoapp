@@ -4,7 +4,8 @@ import { Check, ChevronLeft, ChevronRight, Pencil, Plus, Trash2, X } from "lucid
 import { Screen, ScreenHeader, Segmented } from "@/components/Screen";
 import { WeeklyLineChart } from "@/components/WeeklyLineChart";
 import { quoteOfDay } from "@/lib/daily-quotes";
-import { syncChallengeState, type ChallengeState, type StoredHabit } from "@/lib/challenge";
+import { useAccessState } from "@/lib/access-guard";
+import { detachAllChallengeTags, syncChallengeState, type ChallengeState, type StoredHabit } from "@/lib/challenge";
 import {
   SHORT_MONTHS,
   WEEKDAYS,
@@ -85,12 +86,22 @@ function Habitos() {
   const [editingHabitName, setEditingHabitName] = useState("");
   const [editingHabitEmoji, setEditingHabitEmoji] = useState("");
 
+  // Refund/chargeback: challenge data becomes unreadable (RLS), so drop the stale
+  // "Desafio" tags here. Links stay in challengeState, so a new purchase re-tags them.
+  const access = useAccessState();
+  const challengeRevoked = access.ready && access.app && !access.challenge;
   useEffect(() => {
+    if (!habitsLoaded || !challengeRevoked || !habits.some((habit) => habit.challenge)) return;
+    setHabits(detachAllChallengeTags(habits));
+  }, [challengeRevoked, habits, habitsLoaded, setHabits]);
+
+  useEffect(() => {
+    if (challengeRevoked) return;
     if (!habitsLoaded || !logLoaded || !challengeLoaded || !challengeState || challengeState.status !== "active") return;
     const synced = syncChallengeState(challengeState, habits, log);
     if (JSON.stringify(synced.state) !== JSON.stringify(challengeState)) setChallengeState(synced.state);
     if (synced.changed) setHabits(synced.habits);
-  }, [challengeLoaded, challengeState, habits, habitsLoaded, log, logLoaded, setChallengeState, setHabits]);
+  }, [challengeLoaded, challengeRevoked, challengeState, habits, habitsLoaded, log, logLoaded, setChallengeState, setHabits]);
 
   const today = todayKey();
   const doneToday = log[today] ?? [];
@@ -292,7 +303,7 @@ function Habitos() {
                       {habit.challenge ? (
                         <span className="mt-0.5 flex min-w-0 items-center gap-1.5">
                           <span className="shrink-0 rounded-full border border-primary/20 bg-primary/[0.06] px-1.5 py-0.5 font-mono text-[7px] font-bold text-primary">DESAFIO</span>
-                          <span className="truncate text-[8px] text-muted-foreground">hoje {habit.challenge.target}</span>
+                          {habit.challenge.target ? <span className="truncate text-[8px] text-muted-foreground">hoje {habit.challenge.target}</span> : null}
                         </span>
                       ) : null}
                     </span>
