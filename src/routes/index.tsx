@@ -5,6 +5,7 @@ import { Screen, ScreenHeader, Segmented } from "@/components/Screen";
 import { WeeklyLineChart } from "@/components/WeeklyLineChart";
 import { quoteOfDay } from "@/lib/daily-quotes";
 import { useAccessState } from "@/lib/access-guard";
+import { CHALLENGE_IN_MAINTENANCE } from "@/lib/challenge-maintenance";
 import { detachAllChallengeTags, syncChallengeState, type ChallengeState, type StoredHabit } from "@/lib/challenge";
 import {
   SHORT_MONTHS,
@@ -96,7 +97,7 @@ function Habitos() {
   }, [challengeRevoked, habits, habitsLoaded, setHabits]);
 
   useEffect(() => {
-    if (challengeRevoked) return;
+    if (CHALLENGE_IN_MAINTENANCE || challengeRevoked) return;
     if (!habitsLoaded || !logLoaded || !challengeLoaded || !challengeState || challengeState.status !== "active") return;
     const synced = syncChallengeState(challengeState, habits, log);
     if (JSON.stringify(synced.state) !== JSON.stringify(challengeState)) setChallengeState(synced.state);
