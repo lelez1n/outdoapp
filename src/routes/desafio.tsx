@@ -74,6 +74,7 @@ function ChallengeMaintenance() {
         <span className="outdo-glyph-box mx-auto grid h-16 w-16 place-items-center text-primary"><Wrench className="h-7 w-7" /></span>
         <p className="outdo-eyebrow mt-6">DESAFIO OUTDO</p>
         <h2 id="challenge-maintenance-title" className="mt-3 font-display text-3xl font-extrabold text-primary sm:text-4xl">Em manutenção</h2>
+        <p className="mt-2 text-sm font-semibold text-primary">(Liberação ainda hoje)</p>
         <p className="mx-auto mt-4 max-w-sm text-sm leading-relaxed text-muted-foreground">O Desafio está temporariamente indisponível enquanto fazemos alguns ajustes para melhorar sua experiência.</p>
         <p className="mx-auto mt-3 max-w-sm text-sm leading-relaxed text-foreground">Seu acesso comprado e seus dados continuam salvos.</p>
         <Link to="/" className="outdo-primary-button mt-7 inline-flex min-h-12 items-center justify-center gap-2 px-6 py-3 text-sm"><ArrowLeft className="h-4 w-4" /> Voltar para a Home</Link>
