@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { Link, createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft,
@@ -17,6 +17,7 @@ import {
   Sparkles,
   Trash2,
   Trophy,
+  Wrench,
   X,
   type LucideIcon,
 } from "lucide-react";
@@ -44,6 +45,7 @@ import {
 } from "@/lib/challenge";
 import { CHALLENGE_UPGRADE_URL } from "@/lib/external-links";
 import { todayKey, useStored } from "@/lib/store";
+import { CHALLENGE_IN_MAINTENANCE } from "@/lib/challenge-maintenance";
 
 export const Route = createFileRoute("/desafio")({
   head: () => ({
@@ -52,8 +54,33 @@ export const Route = createFileRoute("/desafio")({
       { name: "description", content: "Um desafio progressivo montado para a sua rotina." },
     ],
   }),
-  component: Desafio,
+  component: DesafioEntry,
 });
+
+function DesafioEntry() {
+  return CHALLENGE_IN_MAINTENANCE ? <ChallengeMaintenance /> : <Desafio />;
+}
+
+function ChallengeMaintenance() {
+  return (
+    <Screen>
+      <ScreenHeader
+        eyebrow="OUTDO / CHALLENGE"
+        title="Desafio Outdo"
+        subtitle="Estamos preparando melhorias para o seu desafio."
+        action={<span className="outdo-glyph-box grid h-11 w-11 place-items-center text-primary"><Wrench className="h-5 w-5" /></span>}
+      />
+      <section className="gold-card mt-6 px-5 py-10 text-center sm:px-8 sm:py-12" aria-labelledby="challenge-maintenance-title">
+        <span className="outdo-glyph-box mx-auto grid h-16 w-16 place-items-center text-primary"><Wrench className="h-7 w-7" /></span>
+        <p className="outdo-eyebrow mt-6">DESAFIO OUTDO</p>
+        <h2 id="challenge-maintenance-title" className="mt-3 font-display text-3xl font-extrabold text-primary sm:text-4xl">Em manutenção</h2>
+        <p className="mx-auto mt-4 max-w-sm text-sm leading-relaxed text-muted-foreground">O Desafio está temporariamente indisponível enquanto fazemos alguns ajustes para melhorar sua experiência.</p>
+        <p className="mx-auto mt-3 max-w-sm text-sm leading-relaxed text-foreground">Seu acesso comprado e seus dados continuam salvos.</p>
+        <Link to="/" className="outdo-primary-button mt-7 inline-flex min-h-12 items-center justify-center gap-2 px-6 py-3 text-sm"><ArrowLeft className="h-4 w-4" /> Voltar para a Home</Link>
+      </section>
+    </Screen>
+  );
+}
 
 type View = "overview" | "questions" | "review";
 type CustomForm = { name: string; detail: string; measure: PriorityMeasure; rank: PriorityRank };
