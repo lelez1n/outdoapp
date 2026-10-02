@@ -1,12 +1,14 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { Link, createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { Check, ChevronLeft, ChevronRight, Pencil, Plus, Trash2, X } from "lucide-react";
 import { Screen, ScreenHeader, Segmented } from "@/components/Screen";
 import { WeeklyLineChart } from "@/components/WeeklyLineChart";
 import { quoteOfDay } from "@/lib/daily-quotes";
 import { useAccessState } from "@/lib/access-guard";
-import { CHALLENGE_IN_MAINTENANCE } from "@/lib/challenge-maintenance";
-import { detachAllChallengeTags, syncChallengeState, type ChallengeState, type StoredHabit } from "@/lib/challenge";
+import { useChallengeAvailable } from "@/lib/challenge-maintenance";
+import { CHALLENGE_LEVELS, detachAllChallengeTags, isCurrentChallenge, syncChallengeState, type StoredChallenge, type StoredHabit } from "@/lib/challenge";
+import { levelLabel } from "@/lib/challenge-copy";
+import { DEFAULT_HABITS } from "@/lib/habits";
 import {
   SHORT_MONTHS,
   WEEKDAYS,
@@ -29,14 +31,6 @@ export const Route = createFileRoute("/")({
 
 type Habit = StoredHabit;
 type Log = Record<string, string[]>;
-
-const DEFAULT_HABITS: Habit[] = [
-  { id: "h1", name: "Treinar", emoji: "💪" },
-  { id: "h2", name: "Estudar", emoji: "📚" },
-  { id: "h3", name: "Beber água", emoji: "💧" },
-  { id: "h4", name: "Ler", emoji: "📖" },
-  { id: "h5", name: "Arrumar o quarto", emoji: "🧹" },
-];
 
 function habitEmojiFromName(name: string) {
   const normalized = name.trim().toLocaleLowerCase();
@@ -79,7 +73,7 @@ function habitSignal(pct: number) {
 function Habitos() {
   const [habits, setHabits, habitsLoaded] = useStored<Habit[]>("habits", DEFAULT_HABITS);
   const [log, setLog, logLoaded] = useStored<Log>("habitLog", {});
-  const [challengeState, setChallengeState, challengeLoaded] = useStored<ChallengeState | null>("challengeState", null);
+  const [challengeState, setChallengeState, challengeLoaded] = useStored<StoredChallenge | null>("challengeState", null);
   const [view, setView] = useState<"hoje" | "semana">("hoje");
   const [weekOffset, setWeekOffset] = useState(0);
   const [novo, setNovo] = useState("");
@@ -96,17 +90,37 @@ function Habitos() {
     setHabits(detachAllChallengeTags(habits));
   }, [challengeRevoked, habits, habitsLoaded, setHabits]);
 
+  const challengeAvailable = useChallengeAvailable() === true;
+  const activeChallenge = isCurrentChallenge(challengeState) && challengeState.status === "active" ? challengeState : null;
+
   useEffect(() => {
-    if (CHALLENGE_IN_MAINTENANCE || challengeRevoked) return;
-    if (!habitsLoaded || !logLoaded || !challengeLoaded || !challengeState || challengeState.status !== "active") return;
-    const synced = syncChallengeState(challengeState, habits, log);
-    if (JSON.stringify(synced.state) !== JSON.stringify(challengeState)) setChallengeState(synced.state);
+    if (!challengeAvailable || challengeRevoked || !habitsLoaded || !challengeLoaded) return;
+    // Tags left by the first version of the Desafio are removed; the habits stay.
+    if (!activeChallenge) {
+      if (!isCurrentChallenge(challengeState) && habits.some((habit) => habit.challenge)) setHabits(detachAllChallengeTags(habits));
+      return;
+    }
+    if (!logLoaded) return;
+    const synced = syncChallengeState(activeChallenge, habits, log);
+    if (JSON.stringify(synced.state) !== JSON.stringify(activeChallenge)) setChallengeState(synced.state);
     if (synced.changed) setHabits(synced.habits);
-  }, [challengeLoaded, challengeRevoked, challengeState, habits, habitsLoaded, log, logLoaded, setChallengeState, setHabits]);
+  }, [activeChallenge, challengeAvailable, challengeLoaded, challengeRevoked, challengeState, habits, habitsLoaded, log, logLoaded, setChallengeState, setHabits]);
 
   const today = todayKey();
   const doneToday = log[today] ?? [];
   const completion = habits.length ? Math.round((doneToday.length / habits.length) * 100) : 0;
+
+  // Answer "Perco a vontade depois de alguns dias": keep the current day of the level in sight.
+  const challengeBanner = (() => {
+    if (!challengeAvailable || challengeRevoked || !activeChallenge || activeChallenge.answers.dropReason !== "motivation") return null;
+    const level = CHALLENGE_LEVELS[activeChallenge.levelIndex]!;
+    const tagged = habits.filter((habit) => habit.challenge?.challengeId === activeChallenge.id);
+    const doneCount = tagged.filter((habit) => doneToday.includes(habit.id)).length;
+    return {
+      label: `Dia ${activeChallenge.day} de ${level.days} do ${levelLabel(level.name)}`,
+      progress: `${doneCount} de ${tagged.length}`,
+    };
+  })();
 
   const streak = useMemo(() => {
     if (habits.length === 0) return 0;
@@ -230,6 +244,13 @@ function Habitos() {
         </div>
       </section>
 
+      {challengeBanner ? (
+        <Link to="/desafio" preload="intent" className="mt-3 flex items-center justify-between gap-3 rounded-[4px_14px_14px_14px] border border-primary/25 bg-primary/[0.06] px-3.5 py-3 active:scale-[0.99]">
+          <span className="text-xs font-semibold">{challengeBanner.label}</span>
+          <span className="shrink-0 font-mono text-[10px] font-bold text-primary">{challengeBanner.progress}</span>
+        </Link>
+      ) : null}
+
       <div className="mt-5">
         <Segmented value={view} onChange={setView} options={[{ value: "hoje", label: "Hoje" }, { value: "semana", label: "Semana" }]} />
       </div>
@@ -300,11 +321,15 @@ function Habitos() {
                       {habit.emoji ?? habitEmojiFromName(habit.name)}
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className={`block truncate text-sm ${done ? "text-muted-foreground line-through" : "font-semibold"}`}>{habit.name}</span>
+                      {/* Challenge names can be long ("Fazer a tarefa mais importante do dia primeiro"): wrap instead of cutting. */}
+                      <span className={`block text-sm ${habit.challenge ? "line-clamp-2 break-words leading-snug" : "truncate"} ${done ? "text-muted-foreground line-through" : "font-semibold"}`}>{habit.name}</span>
                       {habit.challenge ? (
-                        <span className="mt-0.5 flex min-w-0 items-center gap-1.5">
+                        <span className="mt-1 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
                           <span className="shrink-0 rounded-full border border-primary/20 bg-primary/[0.06] px-1.5 py-0.5 font-mono text-[7px] font-bold text-primary">DESAFIO</span>
-                          {habit.challenge.target ? <span className="truncate text-[8px] text-muted-foreground">hoje {habit.challenge.target}</span> : null}
+                          {habit.challenge.target ? <span className="text-[9px] text-muted-foreground">{habit.challenge.target}</span> : null}
+                          {habit.challenge.slotId === "money" && access.finance_ai ? (
+                            <Link to="/financas" preload="intent" className="text-[9px] font-semibold text-primary underline-offset-2 hover:underline">Abrir Finanças</Link>
+                          ) : null}
                         </span>
                       ) : null}
                     </span>

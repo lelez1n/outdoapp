@@ -1,16 +1,16 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import {
   ArrowLeft,
   Check,
-  ChevronRight,
   CircleHelp,
   Clock3,
   Crown,
   Flame,
   LockKeyhole,
   Medal,
-  Pencil,
+  Minus,
   Plus,
   RefreshCw,
   ShieldCheck,
@@ -25,27 +25,53 @@ import { Screen, ScreenHeader } from "@/components/Screen";
 import { getAccessState, useAccessState } from "@/lib/access-guard";
 import {
   CHALLENGE_LEVELS,
-  PRIORITY_OPTIONS,
-  applyChallengePlans,
-  buildChallengePlans,
-  capitalizeFirst,
-  createBlueprint,
+  HABIT_EMOJI,
+  QUESTION_COUNT,
+  SWAP_OPTIONS,
+  applyChallengePlan,
+  createBaseItems,
   createChallengeState,
+  dayAnchors,
+  detachAllChallengeTags,
   detachChallenge,
-  normalizeChallengeName,
+  isCompleteAnswers,
+  isCurrentChallenge,
+  resolvePlan,
+  stateContext,
   syncChallengeState,
   type ChallengeAnswers,
-  type ChallengePlan,
-  type ChallengePriority,
+  type ChallengeDraft,
   type ChallengeState,
-  type ChallengeTemplate,
-  type PriorityMeasure,
-  type PriorityRank,
+  type Goal,
+  type HabitKey,
+  type PlanItem,
+  type ResolvedHabit,
+  type StoredChallenge,
   type StoredHabit,
 } from "@/lib/challenge";
+import {
+  CHALLENGE_PRICE_LABEL,
+  HOW_IT_WORKS,
+  INTRO,
+  QUESTIONS,
+  SAMPLE_NOTE,
+  buildingPhrases,
+  dayClosedText,
+  diagnosis,
+  dropReasonNote,
+  habitName,
+  habitSubtitle,
+  habitWhy,
+  levelLabel,
+  levelPreview,
+  measureLabel,
+  momentText,
+  type QuestionOption,
+} from "@/lib/challenge-copy";
+import { useChallengeAvailable } from "@/lib/challenge-maintenance";
 import { CHALLENGE_UPGRADE_URL } from "@/lib/external-links";
+import { DEFAULT_HABITS } from "@/lib/habits";
 import { todayKey, useStored } from "@/lib/store";
-import { CHALLENGE_IN_MAINTENANCE } from "@/lib/challenge-maintenance";
 
 export const Route = createFileRoute("/desafio")({
   head: () => ({
@@ -58,7 +84,9 @@ export const Route = createFileRoute("/desafio")({
 });
 
 function DesafioEntry() {
-  return CHALLENGE_IN_MAINTENANCE ? <ChallengeMaintenance /> : <Desafio />;
+  const available = useChallengeAvailable();
+  if (available === null) return <Screen><LoadingCard /></Screen>;
+  return available ? <Desafio /> : <ChallengeMaintenance />;
 }
 
 function ChallengeMaintenance() {
@@ -83,18 +111,11 @@ function ChallengeMaintenance() {
   );
 }
 
-type View = "overview" | "questions" | "review";
-type CustomForm = { name: string; detail: string; measure: PriorityMeasure; rank: PriorityRank };
+// ---------------------------------------------------------------------------
+// Shared pieces
+// ---------------------------------------------------------------------------
 
-const DEFAULT_ANSWERS: ChallengeAnswers = {
-  wakeCurrent: "07:30",
-  wakeGoal: "06:30",
-  sleepCurrent: "00:00",
-  sleepGoal: "23:00",
-  primary: [],
-  secondary: [],
-  freeMinutes: 60,
-};
+type View = "home" | "questions" | "building" | "result" | "edit";
 
 const LEVEL_MEDALS: Array<{ color: string; Icon: LucideIcon }> = [
   { color: "#E96A3A", Icon: Flame },
@@ -102,450 +123,607 @@ const LEVEL_MEDALS: Array<{ color: string; Icon: LucideIcon }> = [
   { color: "#9A7BFF", Icon: Crown },
 ];
 
-function sameState(left: ChallengeState, right: ChallengeState) {
-  return JSON.stringify(left) === JSON.stringify(right);
+/** Sample shown to people who didn't buy the Desafio: same engine, fixed answers. */
+const SAMPLE_ANSWERS: ChallengeAnswers = {
+  pain: "money",
+  goals: ["money", "body"],
+  skillName: "",
+  routine: "drops",
+  wake: "7_to_8",
+  sleep: "23_to_24",
+  freeMinutes: 15,
+  dropReason: "no_time",
+};
+
+// Pinned to the screen bottom; the bottom padding keeps the buttons above the fixed bottom nav.
+const STICKY_ACTIONS = "sticky bottom-0 z-20 -mx-4 -mb-28 mt-5 border-t border-border bg-background px-4 pt-3 pb-[calc(84px+env(safe-area-inset-bottom))] sm:-mx-6 sm:px-6";
+
+function capitalize(text: string) {
+  return text ? text.charAt(0).toLocaleUpperCase("pt-BR") + text.slice(1) : text;
 }
 
-function levelTone(index: number) {
-  if (index === 0) return "Comece leve. Feche sete dias.";
-  if (index === 1) return "Proteja o ritmo por vinte e um dias.";
-  return "Trinta dias sem negociar com o automático.";
-}
-
-function HowItWorks({ locked, onClose, onStart }: { locked: boolean; onClose: () => void; onStart: () => void }) {
+function LoadingCard() {
   return (
+    <section className="gold-card mt-6 p-6 text-center" aria-busy="true">
+      <span className="mx-auto block h-1.5 w-24 overflow-hidden rounded-full bg-secondary"><span className="block h-full w-1/2 animate-pulse rounded-full bg-primary" /></span>
+      <p className="mt-4 text-sm text-muted-foreground">Carregando seu desafio…</p>
+    </section>
+  );
+}
+
+function UnlockLink({ className = "" }: { className?: string }) {
+  return (
+    <a href={CHALLENGE_UPGRADE_URL} className={`outdo-primary-button flex w-full items-center justify-center gap-2 px-4 py-3.5 text-sm ${className}`}>
+      <LockKeyhole className="h-4 w-4" /> {CHALLENGE_PRICE_LABEL}
+    </a>
+  );
+}
+
+function Sheet({ onClose, children, label }: { onClose: () => void; children: ReactNode; label: string }) {
+  // Portal: the page lives inside <main className="z-10">, so an overlay there would sit under the bottom nav.
+  return createPortal(
     <div className="nav-overlay-enter fixed inset-0 z-[80] flex items-end bg-background/88 px-3 pb-[max(14px,env(safe-area-inset-bottom))]" onClick={onClose}>
-      <section className="nav-sheet-enter no-scrollbar mx-auto max-h-[88dvh] w-full max-w-lg overflow-y-auto rounded-[5px_22px_22px_22px] border border-primary/25 bg-card p-5 shadow-[0_18px_48px_rgba(0,0,0,0.38)]" onClick={(event) => event.stopPropagation()}>
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <p className="outdo-eyebrow">DESAFIO / REGRAS</p>
-            <h2 className="mt-2 font-display text-2xl font-extrabold">O que é o Desafio Outdo?</h2>
-          </div>
-          <button type="button" onClick={onClose} aria-label="Fechar" className="grid h-10 w-10 shrink-0 place-items-center rounded-[3px_12px_12px_12px] border border-border bg-secondary text-muted-foreground">
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-
-        <p className="mt-4 text-sm leading-relaxed text-muted-foreground">Você responde 5 perguntas rápidas sobre seus horários, suas prioridades e seu tempo livre. A partir disso, o Outdo monta um desafio com a sua cara, não uma lista genérica.</p>
-        <ul className="mt-4 space-y-3">
-          {[
-            "3 níveis: WARM UP (7 dias), LOCK IN (21 dias) e MONK MODE (30 dias)",
-            "As metas sobem um pouco a cada dia. Você começa leve e evolui sem perceber",
-            "Falhou um dia? O nível recomeça. Completou? Ganha a medalha e libera o próximo",
-            "Tudo é editável: você ajusta nomes, tempos e hábitos quando quiser",
-          ].map((text) => (
-            <li key={text} className="flex gap-3 rounded-[4px_14px_14px_14px] border border-border bg-background/55 p-3 text-xs leading-relaxed text-muted-foreground">
-              <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-              <span>{text}</span>
-            </li>
-          ))}
-        </ul>
-
-        {locked ? (
-          <a href={CHALLENGE_UPGRADE_URL} target="_blank" rel="noreferrer" className="outdo-primary-button mt-5 flex w-full items-center justify-center gap-2 px-4 py-3.5 text-sm">
-            <LockKeyhole className="h-4 w-4" /> Desbloquear por R$ 9,90
-          </a>
-        ) : (
-          <button type="button" onClick={onStart} className="outdo-primary-button mt-5 w-full px-4 py-3.5 text-sm">Começar meu desafio</button>
-        )}
+      <section role="dialog" aria-modal="true" aria-label={label} className="nav-sheet-enter no-scrollbar mx-auto max-h-[88dvh] w-full max-w-lg overflow-y-auto rounded-[5px_22px_22px_22px] border border-primary/25 bg-card p-5 shadow-[0_18px_48px_rgba(0,0,0,0.38)]" onClick={(event) => event.stopPropagation()}>
+        {children}
       </section>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
-function PriorityPicker({ rank, selected, blocked, onToggle, onOther }: {
-  rank: PriorityRank;
-  selected: ChallengePriority[];
-  blocked: ChallengePriority[];
-  onToggle: (priority: ChallengePriority) => void;
-  onOther: () => void;
-}) {
-  const blockedKinds = new Set(blocked.map((item) => item.kind));
+function HowItWorks({ locked, action, onClose }: { locked: boolean; action: { label: string; onClick: () => void } | null; onClose: () => void }) {
   return (
-    <div className="grid grid-cols-2 gap-2">
-      {PRIORITY_OPTIONS.map((option) => {
-        const active = selected.some((item) => item.kind === option.kind);
-        const unavailable = blockedKinds.has(option.kind);
-        const priority: ChallengePriority = {
-          id: `${rank}-${option.kind}`,
-          kind: option.kind,
-          name: option.name,
-          measure: option.measure,
-          rank,
-        };
-        return (
-          <button
-            key={option.kind}
-            type="button"
-            disabled={unavailable || (!active && selected.length >= 2)}
-            onClick={() => onToggle(priority)}
-            className={`min-h-[88px] rounded-[4px_15px_15px_15px] border p-3 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-35 ${active ? "border-primary bg-primary/10" : "border-border bg-background/55"}`}
-          >
-            <span className={`text-sm font-bold ${active ? "text-primary" : "text-foreground"}`}>{option.name}</span>
-            <span className="mt-1 block text-[10px] leading-snug text-muted-foreground">{option.example}</span>
-          </button>
-        );
-      })}
-
-      <button
-        type="button"
-        disabled={selected.length >= 2}
-        onClick={onOther}
-        className="min-h-[88px] rounded-[4px_15px_15px_15px] border border-dashed border-primary/30 bg-primary/[0.035] p-3 text-left disabled:cursor-not-allowed disabled:opacity-35"
-      >
-        <span className="flex items-center gap-2 text-sm font-bold"><Plus className="h-4 w-4 text-primary" /> Outro</span>
-        <span className="mt-1 block text-[10px] leading-snug text-muted-foreground">Crie um hábito do seu jeito</span>
-      </button>
-
-      {selected.filter((item) => item.kind === "other").map((item) => (
-        <button key={item.id} type="button" onClick={() => onToggle(item)} className="col-span-2 rounded-[4px_15px_15px_15px] border border-primary bg-primary/10 p-3 text-left">
-          <span className="flex items-center justify-between gap-3 text-sm font-bold text-primary"><span className="truncate">{item.name}</span><X className="h-4 w-4" /></span>
-          {item.detail ? <span className="mt-1 block truncate text-[10px] text-muted-foreground">{item.detail}</span> : null}
+    <Sheet onClose={onClose} label="Como funciona">
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <p className="outdo-eyebrow">DESAFIO OUTDO</p>
+          <h2 className="mt-2 font-display text-2xl font-extrabold">Como funciona</h2>
+        </div>
+        <button type="button" onClick={onClose} aria-label="Fechar" className="grid h-10 w-10 shrink-0 place-items-center rounded-[3px_12px_12px_12px] border border-border bg-secondary text-muted-foreground">
+          <X className="h-4 w-4" />
         </button>
-      ))}
-    </div>
-  );
-}
-
-function CustomPrioritySheet({ form, onChange, onCancel, onSave }: {
-  form: CustomForm;
-  onChange: (form: CustomForm) => void;
-  onCancel: () => void;
-  onSave: () => void;
-}) {
-  return (
-    <div className="nav-overlay-enter fixed inset-0 z-[90] flex items-end bg-background/90 px-3 pb-[max(14px,env(safe-area-inset-bottom))]" onClick={onCancel}>
-      <section className="nav-sheet-enter mx-auto w-full max-w-lg rounded-[5px_22px_22px_22px] border border-primary/25 bg-card p-5" onClick={(event) => event.stopPropagation()}>
-        <div className="flex items-center justify-between gap-3">
-          <div><p className="outdo-eyebrow">HÁBITO PERSONALIZADO</p><h3 className="mt-1 font-display text-xl font-extrabold">Dê um nome ao hábito</h3></div>
-          <button type="button" onClick={onCancel} aria-label="Fechar" className="grid h-9 w-9 place-items-center rounded-xl border border-border bg-secondary"><X className="h-4 w-4" /></button>
-        </div>
-
-        <label className="mt-4 block text-[10px] font-bold text-muted-foreground">Nome do hábito</label>
-        <div className="relative mt-1">
-          <input
-            autoFocus
-            value={form.name}
-            maxLength={24}
-            onChange={(event) => onChange({ ...form, name: capitalizeFirst(event.target.value) })}
-            placeholder="Ex: Guitarra, Concurso, Violão"
-            className="w-full rounded-xl border border-border bg-input px-4 py-3 pr-14 text-sm outline-none focus:border-primary/60"
-          />
-          <span className="absolute right-3 top-1/2 -translate-y-1/2 font-mono text-[9px] text-muted-foreground">{form.name.length}/24</span>
-        </div>
-        <p className="mt-1 text-[9px] leading-relaxed text-muted-foreground">Use 1 a 3 palavras. É assim que vai aparecer nos seus hábitos.</p>
-
-        <label className="mt-4 block text-[10px] font-bold text-muted-foreground">Detalhe (opcional)</label>
-        <div className="relative mt-1">
-          <input value={form.detail} maxLength={40} onChange={(event) => onChange({ ...form, detail: event.target.value.slice(0, 40) })} placeholder="Ex: Praticar acordes básicos" className="w-full rounded-xl border border-border bg-input px-4 py-3 pr-14 text-sm outline-none focus:border-primary/60" />
-          <span className="absolute right-3 top-1/2 -translate-y-1/2 font-mono text-[9px] text-muted-foreground">{form.detail.length}/40</span>
-        </div>
-
-        <p className="mt-4 text-[10px] font-bold text-muted-foreground">Como você quer medir isso?</p>
-        <div className="mt-2 grid grid-cols-2 gap-2">
-          {(["time", "done"] as const).map((measure) => (
-            <button key={measure} type="button" onClick={() => onChange({ ...form, measure })} className={`rounded-xl border py-3 text-xs font-bold ${form.measure === measure ? "border-primary bg-primary/10 text-primary" : "border-border bg-secondary text-muted-foreground"}`}>
-              {measure === "time" ? "Por tempo" : "Feito / não feito"}
-            </button>
-          ))}
-        </div>
-
-        <button type="button" disabled={!form.name.trim()} onClick={onSave} className="outdo-primary-button mt-5 w-full py-3.5 text-sm disabled:opacity-35">Adicionar prioridade</button>
-      </section>
-    </div>
-  );
-}
-
-function Questions({ initial, onCancel, onReview }: { initial: ChallengeAnswers | null; onCancel: () => void; onReview: (answers: ChallengeAnswers) => void }) {
-  const [step, setStep] = useState(0);
-  const [answers, setAnswers] = useState<ChallengeAnswers>(initial ?? DEFAULT_ANSWERS);
-  const [custom, setCustom] = useState<CustomForm | null>(null);
-  const progress = ((step + 1) / 5) * 100;
-
-  const togglePriority = (priority: ChallengePriority) => {
-    const key = priority.rank === "primary" ? "primary" : "secondary";
-    const other = priority.rank === "primary" ? "secondary" : "primary";
-    // Built-in kinds match by kind; each custom "Outro" is its own item.
-    const sameItem = (item: ChallengePriority) => priority.kind === "other"
-      ? item.kind === "other" && (item.id === priority.id || normalizeChallengeName(item.name) === normalizeChallengeName(priority.name))
-      : item.kind === priority.kind;
-    setAnswers((current) => {
-      const list = current[key];
-      const active = list.some(sameItem);
-      if (active) return { ...current, [key]: list.filter((item) => !sameItem(item)) };
-      if (list.length >= 2) return current;
-      // A priority can't be both primary and secondary.
-      return { ...current, [key]: [...list, priority], [other]: current[other].filter((item) => !sameItem(item)) };
-    });
-  };
-
-  const canContinue = step < 2 || (step === 2 ? answers.primary.length === 2 : step === 3 ? answers.secondary.length === 2 : true);
-  const finish = () => onReview(answers);
-
-  return (
-    <>
-      <section className="mx-auto mt-5 max-w-lg">
-        <div className="flex items-center justify-between text-[9px] font-bold text-muted-foreground"><span>PERGUNTA {step + 1} DE 5</span><span>{Math.round(progress)}%</span></div>
-        <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-secondary"><div className="h-full rounded-full bg-primary transition-[width] duration-200" style={{ width: `${progress}%` }} /></div>
-
-        <div className="gold-card mt-5 p-4 min-[390px]:p-5">
-          {step === 0 ? (
-            <>
-              <p className="outdo-eyebrow">SEU RITMO / MANHÃ</p>
-              <h2 className="mt-2 font-display text-2xl font-extrabold">Seu horário de acordar</h2>
-              <div className="mt-5 grid gap-3">
-                <label className="text-xs font-semibold text-muted-foreground">Que horas você acorda hoje?<input type="time" value={answers.wakeCurrent} onChange={(event) => setAnswers({ ...answers, wakeCurrent: event.target.value })} className="mt-1 w-full rounded-xl border border-border bg-input px-3 py-3 text-base font-bold text-foreground outline-none focus:border-primary/60" /></label>
-                <label className="text-xs font-semibold text-muted-foreground">Que horas você quer acordar?<input type="time" value={answers.wakeGoal} onChange={(event) => setAnswers({ ...answers, wakeGoal: event.target.value })} className="mt-1 w-full rounded-xl border border-border bg-input px-3 py-3 text-base font-bold text-foreground outline-none focus:border-primary/60" /></label>
-              </div>
-            </>
-          ) : null}
-
-          {step === 1 ? (
-            <>
-              <p className="outdo-eyebrow">SEU RITMO / NOITE</p>
-              <h2 className="mt-2 font-display text-2xl font-extrabold">Seu horário de dormir</h2>
-              <div className="mt-5 grid gap-3">
-                <label className="text-xs font-semibold text-muted-foreground">Que horas você dorme hoje?<input type="time" value={answers.sleepCurrent} onChange={(event) => setAnswers({ ...answers, sleepCurrent: event.target.value })} className="mt-1 w-full rounded-xl border border-border bg-input px-3 py-3 text-base font-bold text-foreground outline-none focus:border-primary/60" /></label>
-                <label className="text-xs font-semibold text-muted-foreground">Que horas você quer dormir?<input type="time" value={answers.sleepGoal} onChange={(event) => setAnswers({ ...answers, sleepGoal: event.target.value })} className="mt-1 w-full rounded-xl border border-border bg-input px-3 py-3 text-base font-bold text-foreground outline-none focus:border-primary/60" /></label>
-              </div>
-            </>
-          ) : null}
-
-          {step === 2 ? (
-            <>
-              <p className="outdo-eyebrow">PRIORIDADES / PRINCIPAIS</p>
-              <h2 className="mt-2 font-display text-2xl font-extrabold">Suas 2 prioridades principais</h2>
-              <p className="mt-2 text-xs text-muted-foreground">Escolha exatamente duas. Elas recebem as metas mais fortes.</p>
-              <div className="mt-4"><PriorityPicker rank="primary" selected={answers.primary} blocked={[]} onToggle={togglePriority} onOther={() => setCustom({ name: "", detail: "", measure: "time", rank: "primary" })} /></div>
-            </>
-          ) : null}
-
-          {step === 3 ? (
-            <>
-              <p className="outdo-eyebrow">PRIORIDADES / SECUNDÁRIAS</p>
-              <h2 className="mt-2 font-display text-2xl font-extrabold">Suas 2 prioridades secundárias</h2>
-              <p className="mt-2 text-xs text-muted-foreground">Elas complementam o desafio sem repetir as principais.</p>
-              <div className="mt-4"><PriorityPicker rank="secondary" selected={answers.secondary} blocked={answers.primary} onToggle={togglePriority} onOther={() => setCustom({ name: "", detail: "", measure: "time", rank: "secondary" })} /></div>
-            </>
-          ) : null}
-
-          {step === 4 ? (
-            <>
-              <p className="outdo-eyebrow">TEMPO / LIMITE REAL</p>
-              <h2 className="mt-2 font-display text-2xl font-extrabold">Quanto tempo livre você tem por dia?</h2>
-              <p className="mt-2 text-xs leading-relaxed text-muted-foreground">O Outdo limita a soma das metas para o desafio caber na sua rotina.</p>
-              <div className="mt-5 grid gap-2">
-                {([30, 60, 120] as const).map((minutes) => (
-                  <button key={minutes} type="button" onClick={() => setAnswers({ ...answers, freeMinutes: minutes })} className={`flex items-center justify-between rounded-[4px_15px_15px_15px] border p-4 text-left ${answers.freeMinutes === minutes ? "border-primary bg-primary/10" : "border-border bg-background/55"}`}>
-                    <span className="font-display text-lg font-extrabold">{minutes === 30 ? "30 min" : minutes === 60 ? "1h" : "2h ou mais"}</span>
-                    {answers.freeMinutes === minutes ? <Check className="h-5 w-5 text-primary" /> : <Clock3 className="h-5 w-5 text-muted-foreground" />}
-                  </button>
-                ))}
-              </div>
-            </>
-          ) : null}
-        </div>
-
-        <div className="mt-4 grid grid-cols-[auto_1fr] gap-2">
-          <button type="button" onClick={() => step === 0 ? onCancel() : setStep((value) => value - 1)} className="grid h-12 w-12 place-items-center rounded-xl border border-border bg-secondary text-muted-foreground"><ArrowLeft className="h-4 w-4" /></button>
-          <button type="button" disabled={!canContinue} onClick={() => step === 4 ? finish() : setStep((value) => value + 1)} className="outdo-primary-button h-12 px-4 text-sm disabled:opacity-35">{step === 4 ? "Montar meu desafio" : "Continuar"}</button>
-        </div>
-      </section>
-
-      {custom ? (
-        <CustomPrioritySheet
-          form={custom}
-          onChange={setCustom}
-          onCancel={() => setCustom(null)}
-          onSave={() => {
-            const priority: ChallengePriority = {
-              id: `other-${custom.rank}-${Date.now()}`,
-              kind: "other",
-              name: capitalizeFirst(custom.name.trim()),
-              measure: custom.measure,
-              rank: custom.rank,
-              ...(custom.detail.trim() ? { detail: custom.detail.trim() } : {}),
-            };
-            const name = normalizeChallengeName(priority.name);
-            const duplicate = [...answers.primary, ...answers.secondary].some((item) => normalizeChallengeName(item.name) === name);
-            if (!duplicate) togglePriority(priority);
-            setCustom(null);
-          }}
-        />
-      ) : null}
-    </>
-  );
-}
-
-function Review({ answers, initialBlueprint, onBack, onStart }: {
-  answers: ChallengeAnswers;
-  initialBlueprint: ChallengeTemplate[];
-  onBack: () => void;
-  onStart: (blueprint: ChallengeTemplate[]) => void;
-}) {
-  const [blueprint, setBlueprint] = useState(initialBlueprint);
-  const previewState = useMemo(() => ({ answers, blueprint, levelIndex: 0 as const, day: 1 }), [answers, blueprint]);
-  const plans = buildChallengePlans(previewState);
-  const selectedKinds = new Set(blueprint.filter((item) => item.slotId !== "water").map((item) => item.kind));
-
-  const updateTemplate = (slotId: string, updater: (template: ChallengeTemplate) => ChallengeTemplate) => {
-    setBlueprint((current) => current.map((template) => template.slotId === slotId ? updater(template) : template));
-  };
-
-  return (
-    <section className="mx-auto mt-5 max-w-lg">
-      <div className="gold-card p-5">
-        <p className="outdo-eyebrow">REVISÃO / WARM UP</p>
-        <h2 className="mt-2 font-display text-2xl font-extrabold">Seu desafio</h2>
-        <p className="mt-2 text-xs leading-relaxed text-muted-foreground">Ajuste antes de começar. As metas continuam subindo aos poucos durante o nível.</p>
       </div>
+      <ol className="mt-4 space-y-2.5">
+        {HOW_IT_WORKS.map((text, index) => (
+          <li key={text} className="flex gap-3 rounded-[4px_14px_14px_14px] border border-border bg-background/55 p-3 text-xs leading-relaxed text-muted-foreground">
+            <span className="grid h-6 w-6 shrink-0 place-items-center rounded-lg border border-primary/25 bg-primary/10 font-mono text-[10px] font-bold text-primary">{index + 1}</span>
+            <span className="pt-0.5">{text}</span>
+          </li>
+        ))}
+      </ol>
+      {locked ? <UnlockLink className="mt-5" /> : action ? (
+        <button type="button" onClick={action.onClick} className="outdo-primary-button mt-5 w-full px-4 py-3.5 text-sm">{action.label}</button>
+      ) : null}
+    </Sheet>
+  );
+}
 
-      <div className="mt-4 space-y-2">
-        {plans.map((plan, index) => {
-          const template = blueprint.find((item) => item.slotId === plan.slotId);
-          if (!template) return null;
-          const fixed = template.slotId === "water";
+function LevelMedals({ medals }: { medals: ChallengeState["medals"] }) {
+  return (
+    <section className="card-surface mt-6 p-4">
+      <div className="flex items-center justify-between"><div><p className="outdo-eyebrow">MEDALHAS</p><h2 className="mt-1 font-display text-lg font-extrabold">Níveis concluídos</h2></div><Medal className="h-5 w-5 text-primary" /></div>
+      <div className="mt-4 grid grid-cols-3 gap-2">
+        {CHALLENGE_LEVELS.map((item, index) => {
+          const earned = medals.some((medal) => medal.level === item.name);
+          const { color, Icon } = LEVEL_MEDALS[index]!;
+          // Same diamond medal as Recompensas.
           return (
-            <article key={template.slotId} className="card-surface p-4">
-              <div className="flex items-start gap-3">
-                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[3px_11px_11px_11px] border border-primary/20 bg-primary/8 font-mono text-[10px] font-bold text-primary">{String(index + 1).padStart(2, "0")}</span>
-                <div className="min-w-0 flex-1">
-                  <input value={template.name} maxLength={24} onChange={(event) => updateTemplate(template.slotId, (item) => ({ ...item, name: capitalizeFirst(event.target.value) }))} className="w-full bg-transparent text-sm font-bold outline-none focus:text-primary" />
-                  {template.measure === "time" ? (
-                    <label className="mt-2 flex items-center gap-2 text-[10px] text-muted-foreground">Meta inicial<input type="number" min="1" max="180" value={template.startOverrideMinutes ?? plan.minutes} onChange={(event) => updateTemplate(template.slotId, (item) => ({ ...item, startOverrideMinutes: Math.max(1, Number(event.target.value) || 1) }))} className="w-20 rounded-lg border border-border bg-input px-2 py-1.5 text-xs font-bold text-foreground outline-none focus:border-primary/60" /> min</label>
-                  ) : plan.detail ? (
-                    <p className="mt-2 truncate text-[10px] text-muted-foreground">{plan.detail}</p>
-                  ) : null}
-                </div>
-                {fixed ? <span className="rounded-full border border-primary/20 bg-primary/5 px-2 py-1 font-mono text-[8px] font-bold text-primary">FIXO</span> : (
-                  <button type="button" onClick={() => setBlueprint((current) => current.filter((item) => item.slotId !== template.slotId))} aria-label={`Remover ${template.name}`} className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive"><Trash2 className="h-3.5 w-3.5" /></button>
-                )}
+            <div key={item.name} className={`rounded-[4px_13px_13px_13px] border p-3 text-center ${earned ? "border-primary/25" : "border-border bg-background/45 opacity-75"}`}>
+              <div className="relative mx-auto mt-1 grid h-11 w-11 rotate-45 place-items-center rounded-[14px] border" style={{ borderColor: earned ? color : "var(--color-border)", background: earned ? `linear-gradient(135deg, color-mix(in oklab, ${color} 24%, var(--color-card)), var(--color-card))` : "var(--color-secondary)", color: earned ? color : "var(--color-muted-foreground)" }}>
+                {earned ? <Icon className="h-4 w-4 -rotate-45" /> : <LockKeyhole className="h-3.5 w-3.5 -rotate-45" />}
               </div>
-
-              {!fixed ? (
-                <label className="mt-3 block text-[9px] text-muted-foreground">Trocar por
-                  <select
-                    value={template.kind}
-                    onChange={(event) => {
-                      const option = PRIORITY_OPTIONS.find((item) => item.kind === event.target.value);
-                      if (!option) return;
-                      updateTemplate(template.slotId, (item) => {
-                        const { startOverrideMinutes: _start, targetOverride: _target, ...rest } = item;
-                        return { ...rest, id: `${item.rank}-${option.kind}`, kind: option.kind, name: option.name, measure: option.measure };
-                      });
-                    }}
-                    className="mt-1 w-full rounded-xl border border-border bg-input px-3 py-2.5 text-xs text-foreground outline-none focus:border-primary/60"
-                  >
-                    {PRIORITY_OPTIONS.map((option) => <option key={option.kind} value={option.kind} disabled={selectedKinds.has(option.kind) && option.kind !== template.kind}>{option.name}</option>)}
-                    {template.kind === "other" ? <option value="other">{template.name}</option> : null}
-                  </select>
-                </label>
-              ) : null}
-            </article>
+              <p className="mt-3 truncate font-mono text-[8px] font-bold">{item.name}</p>
+              <p className="mt-1 text-[9px] text-muted-foreground">{earned ? "Conquistada" : `${item.days} dias`}</p>
+            </div>
           );
         })}
-      </div>
-
-      <div className="mt-4 grid grid-cols-[auto_1fr] gap-2">
-        <button type="button" onClick={onBack} className="grid h-12 w-12 place-items-center rounded-xl border border-border bg-secondary text-muted-foreground"><ArrowLeft className="h-4 w-4" /></button>
-        <button type="button" disabled={blueprint.length < 2} onClick={() => onStart(blueprint)} className="outdo-primary-button h-12 px-4 text-sm disabled:opacity-35">Começar WARM UP</button>
       </div>
     </section>
   );
 }
 
-function LockedPreview() {
+function PlanHabitCard({ habit, plan, answers, finance, index }: { habit: ResolvedHabit; plan: ResolvedHabit[]; answers: ChallengeAnswers; finance: boolean; index: number }) {
+  const anchors = dayAnchors(plan, answers);
+  const why = habitWhy(habit, answers, finance);
   return (
-    <>
-      <div className="mt-5 rounded-[4px_16px_16px_16px] border border-primary/20 bg-primary/[0.05] p-4">
-        <div className="flex items-start gap-3">
-          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[3px_11px_11px_11px] bg-primary/10 text-primary"><LockKeyhole className="h-4 w-4" /></span>
-          <div><p className="text-sm font-bold">Explore o desafio antes de liberar</p><p className="mt-1 text-xs leading-relaxed text-muted-foreground">Você pode ver toda a estrutura. As perguntas e os hábitos são liberados depois da compra.</p></div>
+    <article className="card-surface p-4">
+      <div className="flex items-start gap-3">
+        <span aria-hidden="true" className="grid h-9 w-9 shrink-0 place-items-center rounded-[3px_11px_11px_11px] border border-primary/20 bg-primary/[0.06] text-lg leading-none">{HABIT_EMOJI[habit.key]}</span>
+        <div className="min-w-0 flex-1">
+          <h3 className="break-words text-sm font-bold leading-snug"><span className="sr-only">{index + 1}. </span>{habit.name}</h3>
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="rounded-full border border-primary/25 bg-primary/[0.07] px-2 py-0.5 font-mono text-[9px] font-bold text-primary">{measureLabel(habit)}</span>
+            <span className="flex items-center gap-1 text-[11px] text-muted-foreground"><Clock3 className="h-3 w-3 shrink-0" />{capitalize(momentText(habit, plan, anchors))}</span>
+          </div>
+          {why ? <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{why}</p> : null}
         </div>
       </div>
-
-      <div className="pointer-events-none select-none opacity-75" aria-hidden="true">
-        <section className="gold-card mt-5 p-5">
-          <div className="flex items-center justify-between gap-3"><div><p className="outdo-eyebrow">NÍVEL 01</p><h2 className="mt-1 font-display text-2xl font-extrabold">WARM UP</h2></div><span className="grid h-12 w-12 place-items-center rounded-[4px_15px_15px_15px] border border-primary/25 bg-primary/10 text-primary"><Trophy className="h-5 w-5" /></span></div>
-          <p className="mt-3 text-xs text-muted-foreground">7 dias · 5 hábitos ajustados à sua rotina.</p>
-          <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-secondary"><div className="h-full w-[18%] rounded-full bg-primary" /></div>
-        </section>
-        <div className="mt-3 space-y-2">
-          {["Sua prioridade principal · hoje 10 min", "Sua segunda prioridade · hoje 15 min", "Beber 3L de água"].map((item, index) => (
-            <div key={item} className="card-surface flex items-center gap-3 p-4"><span className="grid h-8 w-8 place-items-center rounded-lg border border-border font-mono text-[9px] text-muted-foreground">0{index + 1}</span><span className="min-w-0 flex-1 truncate text-sm font-semibold">{item}</span><div className="h-6 w-6 rounded-lg border border-border" /></div>
-          ))}
-        </div>
-      </div>
-
-      <a href={CHALLENGE_UPGRADE_URL} target="_blank" rel="noreferrer" className="outdo-primary-button mt-5 flex w-full items-center justify-center gap-2 px-4 py-3.5 text-sm"><LockKeyhole className="h-4 w-4" /> Desbloquear por R$ 9,90</a>
-    </>
+    </article>
   );
 }
 
-function ActiveChallenge({ state, habits, log, onToggle, onAbandon, onRedo }: {
+// ---------------------------------------------------------------------------
+// Intro card (with "Como funciona")
+// ---------------------------------------------------------------------------
+
+function IntroCard({ locked, draftStep, onStart, onHow }: { locked: boolean; draftStep: number | null; onStart: () => void; onHow: () => void }) {
+  return (
+    <section className="gold-card mt-6 p-5 text-center min-[390px]:p-6">
+      <span className="outdo-glyph-box mx-auto grid h-14 w-14 place-items-center text-primary"><Trophy className="h-6 w-6" /></span>
+      <p className="outdo-eyebrow mt-4">{INTRO.eyebrow}</p>
+      <h2 className="mx-auto mt-2 max-w-sm font-display text-2xl font-extrabold leading-tight">{INTRO.title}</h2>
+      <p className="mx-auto mt-3 max-w-sm text-sm leading-relaxed text-muted-foreground">{INTRO.body}</p>
+      <div className="mt-5 grid grid-cols-3 gap-1.5">
+        {CHALLENGE_LEVELS.map((level) => (
+          <div key={level.name} className="rounded-[4px_12px_12px_12px] border border-border bg-background/55 px-1.5 py-2.5">
+            <p className="font-mono text-[8px] font-bold text-primary min-[390px]:text-[9px]">{level.name}</p>
+            <p className="mt-1 text-[10px] text-muted-foreground">{level.days} dias</p>
+          </div>
+        ))}
+      </div>
+      {locked ? (
+        <>
+          <UnlockLink className="mt-5" />
+          <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">{INTRO.lockedNote}</p>
+        </>
+      ) : (
+        <>
+          <button type="button" onClick={onStart} className="outdo-primary-button mt-5 w-full px-4 py-3.5 text-sm">{draftStep !== null ? INTRO.resume : INTRO.start}</button>
+          {draftStep !== null ? <p className="mt-2 text-[11px] text-muted-foreground">Você parou na pergunta {draftStep + 1} de {QUESTION_COUNT}.</p> : null}
+        </>
+      )}
+      <button type="button" onClick={onHow} className="mt-3 inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-semibold text-primary">
+        <CircleHelp className="h-4 w-4" /> {INTRO.howItWorks}
+      </button>
+    </section>
+  );
+}
+
+function SamplePlan() {
+  const base = useMemo(() => createBaseItems(SAMPLE_ANSWERS), []);
+  const plan = useMemo(() => resolvePlan({ answers: SAMPLE_ANSWERS, base, finance: false, levelIndex: 0, wakeDays: 0, sleepDays: 0 }), [base]);
+  const anchors = dayAnchors(plan, SAMPLE_ANSWERS);
+  return (
+    <section className="mt-6" aria-label="Exemplo de plano">
+      <p className="outdo-eyebrow">EXEMPLO DE PLANO</p>
+      <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{SAMPLE_NOTE}</p>
+      <div className="pointer-events-none mt-3 select-none" aria-hidden="true">
+        <div className="card-surface p-4 text-xs leading-relaxed text-muted-foreground">{diagnosis(SAMPLE_ANSWERS, plan)}</div>
+        <div className="mt-2 space-y-2">
+          {plan.map((habit) => (
+            <div key={habit.key} className="card-surface flex items-start gap-3 p-3.5">
+              <span className="w-6 shrink-0 text-center text-lg leading-none">{HABIT_EMOJI[habit.key]}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block break-words text-sm font-semibold leading-snug">{habit.name}</span>
+                <span className="mt-0.5 block text-[10px] text-muted-foreground">{measureLabel(habit)} · {capitalize(momentText(habit, plan, anchors))}</span>
+              </span>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Questions (same screen, one at a time)
+// ---------------------------------------------------------------------------
+
+type SingleKey = "pain" | "routine" | "wake" | "sleep" | "freeMinutes" | "dropReason";
+const STEP_KEYS: Array<SingleKey | "goals"> = ["pain", "goals", "routine", "wake", "sleep", "freeMinutes", "dropReason"];
+const ADVANCE_DELAY = 220;
+
+function OptionButton({ label, selected, onClick, disabled = false }: { label: string; selected: boolean; onClick: () => void; disabled?: boolean }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      aria-pressed={selected}
+      className={`flex min-h-[52px] w-full items-center justify-between gap-3 rounded-[4px_15px_15px_15px] border px-4 py-3 text-left text-sm font-semibold transition-colors duration-150 disabled:opacity-40 ${selected ? "border-primary bg-primary/10 text-primary" : "border-border bg-background/55 text-foreground active:bg-primary/[0.06]"}`}
+    >
+      <span className="min-w-0 break-words">{label}</span>
+      <span className={`grid h-5 w-5 shrink-0 place-items-center rounded-full border ${selected ? "border-primary bg-primary text-primary-foreground" : "border-border"}`}>
+        {selected ? <Check className="h-3 w-3" strokeWidth={3} /> : null}
+      </span>
+    </button>
+  );
+}
+
+function Questions({ draft, onChange, onExit, onDone }: {
+  draft: ChallengeDraft;
+  onChange: (draft: ChallengeDraft) => void;
+  onExit: () => void;
+  onDone: (answers: ChallengeAnswers) => void;
+}) {
+  const step = Math.min(Math.max(draft.step, 0), QUESTION_COUNT - 1);
+  const answers = draft.answers;
+  const key = STEP_KEYS[step]!;
+  const progress = ((step + 1) / QUESTION_COUNT) * 100;
+  // Answers waiting to move on: a short pause so the tap is seen before the next question.
+  const [pending, setPending] = useState<Partial<ChallengeAnswers> | null>(null);
+
+  const goTo = (nextStep: number, nextAnswers: Partial<ChallengeAnswers>) => {
+    if (nextStep >= QUESTION_COUNT) {
+      if (isCompleteAnswers(nextAnswers)) onDone(nextAnswers);
+      return;
+    }
+    onChange({ step: nextStep, answers: nextAnswers });
+  };
+
+  const advance = useEffectEvent((nextAnswers: Partial<ChallengeAnswers>) => goTo(step + 1, nextAnswers));
+
+  useEffect(() => {
+    if (!pending) return;
+    const timer = window.setTimeout(() => {
+      setPending(null);
+      advance(pending);
+    }, ADVANCE_DELAY);
+    return () => window.clearTimeout(timer);
+  }, [pending]);
+
+  const choose = (patch: Partial<ChallengeAnswers>) => {
+    const nextAnswers = { ...answers, ...patch };
+    onChange({ step, answers: nextAnswers });
+    setPending(nextAnswers);
+  };
+
+  const back = () => {
+    setPending(null);
+    if (step === 0) onExit();
+    else onChange({ step: step - 1, answers });
+  };
+
+  const goals = answers.goals ?? [];
+  const skillName = answers.skillName ?? "";
+  const goalsValid = goals.length > 0 && (!goals.includes("skill") || skillName.trim().length > 0);
+
+  const toggleGoal = (goal: Goal) => {
+    const next = goals.includes(goal) ? goals.filter((item) => item !== goal) : goals.length < 2 ? [...goals, goal] : goals;
+    onChange({ step, answers: { ...answers, goals: next } });
+  };
+
+  const single = <T extends string | number>(options: QuestionOption<T>[], current: T | undefined, field: SingleKey) => (
+    <div className="mt-5 grid gap-2">
+      {options.map((option) => (
+        <OptionButton key={String(option.value)} label={option.label} selected={current === option.value} onClick={() => choose({ [field]: option.value } as Partial<ChallengeAnswers>)} />
+      ))}
+    </div>
+  );
+
+  return (
+    <section className="mt-6" aria-live="polite">
+      <div className="flex items-center gap-3">
+        <button type="button" onClick={back} aria-label={step === 0 ? "Sair das perguntas" : "Voltar para a pergunta anterior"} className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-border bg-secondary text-muted-foreground active:scale-95">
+          <ArrowLeft className="h-4 w-4" />
+        </button>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center justify-between font-mono text-[10px] font-bold text-muted-foreground"><span>PERGUNTA {step + 1} DE {QUESTION_COUNT}</span><span>{Math.round(progress)}%</span></div>
+          <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-secondary"><div className="h-full rounded-full bg-primary transition-[width] duration-300 ease-out" style={{ width: `${progress}%` }} /></div>
+        </div>
+      </div>
+
+      <div key={step} className="gold-card animate-in fade-in slide-in-from-bottom-1 mt-4 p-4 duration-300 min-[390px]:p-5">
+        <h2 className="font-display text-xl font-extrabold leading-snug min-[390px]:text-2xl">{QUESTIONS[key].title}</h2>
+
+        {key === "pain" ? single(QUESTIONS.pain.options, answers.pain, "pain") : null}
+        {key === "routine" ? single(QUESTIONS.routine.options, answers.routine, "routine") : null}
+        {key === "wake" ? single(QUESTIONS.wake.options, answers.wake, "wake") : null}
+        {key === "sleep" ? single(QUESTIONS.sleep.options, answers.sleep, "sleep") : null}
+        {key === "freeMinutes" ? single(QUESTIONS.freeMinutes.options, answers.freeMinutes, "freeMinutes") : null}
+        {key === "dropReason" ? single(QUESTIONS.dropReason.options, answers.dropReason, "dropReason") : null}
+
+        {key === "goals" ? (
+          <>
+            <p className="mt-1.5 text-xs text-muted-foreground">{QUESTIONS.goals.hint}</p>
+            <div className="mt-4 grid gap-2">
+              {QUESTIONS.goals.options.map((option) => {
+                const selected = goals.includes(option.value);
+                return <OptionButton key={option.value} label={option.label} selected={selected} disabled={!selected && goals.length >= 2} onClick={() => toggleGoal(option.value)} />;
+              })}
+            </div>
+            {goals.includes("skill") ? (
+              <label className="mt-4 block">
+                <span className="text-xs font-semibold text-muted-foreground">{QUESTIONS.goals.skillLabel}</span>
+                <span className="relative mt-1.5 block">
+                  <input
+                    autoFocus
+                    value={skillName}
+                    maxLength={24}
+                    autoCapitalize="none"
+                    onChange={(event) => onChange({ step, answers: { ...answers, skillName: event.target.value.slice(0, 24) } })}
+                    placeholder={QUESTIONS.goals.skillPlaceholder}
+                    className="w-full rounded-xl border border-border bg-input px-4 py-3 pr-14 text-base outline-none focus:border-primary/60"
+                  />
+                  <span className="absolute right-3 top-1/2 -translate-y-1/2 font-mono text-[10px] text-muted-foreground">{skillName.length}/24</span>
+                </span>
+              </label>
+            ) : null}
+            <button type="button" disabled={!goalsValid} onClick={() => goTo(step + 1, answers)} className="outdo-primary-button mt-5 w-full px-4 py-3.5 text-sm disabled:opacity-40">Continuar</button>
+            {!goalsValid ? <p className="mt-2 text-center text-[11px] text-muted-foreground">{goals.includes("skill") && goals.length ? "Escreva qual habilidade você quer praticar." : "Escolha pelo menos 1 opção."}</p> : null}
+          </>
+        ) : null}
+      </div>
+    </section>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// "Montando sua rotina"
+// ---------------------------------------------------------------------------
+
+const PHRASE_MS = 1800;
+
+function Building({ phrases, onDone }: { phrases: string[]; onDone: () => void }) {
+  const [index, setIndex] = useState(0);
+  const [filled, setFilled] = useState(false);
+  const total = phrases.length * PHRASE_MS;
+
+  useEffect(() => {
+    // Two frames: the empty bar has to be painted once, or the width jumps straight to 100%.
+    let second = 0;
+    const start = window.requestAnimationFrame(() => { second = window.requestAnimationFrame(() => setFilled(true)); });
+    const timers = phrases.map((_, i) => window.setTimeout(() => setIndex(i), i * PHRASE_MS));
+    const done = window.setTimeout(onDone, total);
+    return () => {
+      window.cancelAnimationFrame(start);
+      window.cancelAnimationFrame(second);
+      timers.forEach((timer) => window.clearTimeout(timer));
+      window.clearTimeout(done);
+    };
+  }, [onDone, phrases, total]);
+
+  return (
+    <section className="gold-card mt-6 flex min-h-[300px] flex-col justify-between p-5 min-[390px]:p-6" aria-live="polite">
+      <div>
+        <p className="outdo-eyebrow">MONTANDO SUA ROTINA</p>
+        <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-secondary">
+          <div className="h-full rounded-full bg-primary ease-linear" style={{ width: filled ? "100%" : "0%", transitionProperty: "width", transitionDuration: `${total}ms` }} />
+        </div>
+      </div>
+      <p key={index} className="animate-in fade-in slide-in-from-bottom-2 py-8 font-display text-xl font-extrabold leading-snug duration-500 min-[390px]:text-2xl">{phrases[index]}</p>
+      <p className="font-mono text-[10px] text-muted-foreground">{index + 1} de {phrases.length}</p>
+    </section>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Result and edit
+// ---------------------------------------------------------------------------
+
+function Result({ answers, base, finance, canStart, onStart, onEdit }: {
+  answers: ChallengeAnswers;
+  base: PlanItem[];
+  finance: boolean;
+  canStart: boolean;
+  onStart: () => void;
+  onEdit: () => void;
+}) {
+  const plan = useMemo(() => resolvePlan({ answers, base, finance, levelIndex: 0, wakeDays: 0, sleepDays: 0 }), [answers, base, finance]);
+  const preview = useMemo(() => levelPreview(answers, base, finance), [answers, base, finance]);
+  const note = dropReasonNote(answers);
+
+  return (
+    <section className="mt-6">
+      <div className="gold-card p-5">
+        <p className="outdo-eyebrow">SEU DESAFIO DE 7 DIAS</p>
+        <h2 className="mt-1 font-display text-2xl font-extrabold">Warm Up</h2>
+        <p className="mt-3 text-sm leading-relaxed">{diagnosis(answers, plan)}</p>
+      </div>
+
+      <div className="mt-4 space-y-2">
+        {plan.map((habit, index) => <PlanHabitCard key={habit.key} habit={habit} plan={plan} answers={answers} finance={finance} index={index} />)}
+      </div>
+
+      {note ? (
+        <div className="mt-4 rounded-[4px_15px_15px_15px] border border-primary/20 bg-primary/[0.05] p-4">
+          <p className="flex items-center gap-2 text-sm font-bold">{answers.dropReason === "self_pressure" ? <ShieldCheck className="h-4 w-4 text-primary" /> : <Sparkles className="h-4 w-4 text-primary" />}{note.title}</p>
+          <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">{note.body}</p>
+        </div>
+      ) : null}
+
+      <div className="card-surface mt-4 p-4">
+        <p className="outdo-eyebrow">PRÓXIMOS NÍVEIS</p>
+        <p className="mt-3 text-xs leading-relaxed text-muted-foreground"><span className="font-bold text-foreground">Lock In. </span>{preview.lockIn.replace(/^No Lock In \(21 dias\), /, "Por 21 dias, ")}</p>
+        <p className="mt-2.5 text-xs leading-relaxed text-muted-foreground"><span className="font-bold text-foreground">Monk Mode. </span>{preview.monkMode.replace(/^No Monk Mode \(30 dias\), /, "Por 30 dias, ")}</p>
+      </div>
+
+      <div className={STICKY_ACTIONS}>
+        <button type="button" disabled={!canStart} onClick={onStart} className="outdo-primary-button w-full px-4 py-3.5 text-sm disabled:opacity-40">Começar e adicionar aos meus hábitos</button>
+        <button type="button" onClick={onEdit} className="mt-2 w-full rounded-xl border border-border bg-secondary px-4 py-3 text-xs font-bold">Editar antes de começar</button>
+      </div>
+    </section>
+  );
+}
+
+type EditRow = { item: PlanItem; name: string; minutes: number };
+
+function EditPlan({ answers, base, finance, onCancel, onSave }: {
+  answers: ChallengeAnswers;
+  base: PlanItem[];
+  finance: boolean;
+  onCancel: () => void;
+  onSave: (base: PlanItem[]) => void;
+}) {
+  const initialPlan = useMemo(() => resolvePlan({ answers, base, finance, levelIndex: 0, wakeDays: 0, sleepDays: 0 }), [answers, base, finance]);
+  const [rows, setRows] = useState<EditRow[]>(() => base.map((item, index) => ({ item, name: initialPlan[index]!.name, minutes: initialPlan[index]!.minutes })));
+
+  const autoName = (row: EditRow) => habitName({ key: row.item.key, minutes: row.minutes }, answers, finance);
+  const timed = (row: EditRow) => row.minutes > 0;
+  const total = rows.reduce((sum, row) => sum + row.minutes, 0);
+  const overTime = total > answers.freeMinutes;
+  const emptyName = rows.some((row) => !row.name.trim());
+
+  const update = (index: number, patch: Partial<EditRow>) => setRows((current) => current.map((row, i) => (i === index ? { ...row, ...patch } : row)));
+
+  const swap = (index: number, key: HabitKey) => {
+    const option = SWAP_OPTIONS.find((item) => item.key === key);
+    if (!option) return;
+    const minutes = option.baseMinutes === null ? 0 : resolvePlan({ answers, base: [{ key, source: "fill", baseMinutes: option.baseMinutes }], finance, levelIndex: 0, wakeDays: 0, sleepDays: 0 })[0]!.minutes;
+    const item: PlanItem = { key, source: "fill", baseMinutes: option.baseMinutes };
+    update(index, { item, minutes, name: habitName({ key, minutes }, answers, finance) });
+  };
+
+  const save = () => {
+    if (overTime || emptyName || !rows.length) return;
+    onSave(rows.map((row) => {
+      const { customName: _name, customMinutes: _minutes, ...item } = row.item;
+      const name = row.name.trim();
+      return {
+        ...item,
+        ...(name !== autoName(row) ? { customName: name } : {}),
+        ...(timed(row) ? { customMinutes: row.minutes } : {}),
+      };
+    }));
+  };
+
+  const usedKeys = rows.map((row) => row.item.key);
+
+  return (
+    <section className="mt-6">
+      <div className="gold-card p-5">
+        <p className="outdo-eyebrow">WARM UP / EDIÇÃO</p>
+        <h2 className="mt-1 font-display text-2xl font-extrabold">Editar antes de começar</h2>
+        <p className="mt-2 text-xs leading-relaxed text-muted-foreground">Mude nomes e metas, troque ou remova hábitos. A água é fixa em todos os níveis.</p>
+      </div>
+
+      <div className="mt-4 space-y-2">
+        {rows.map((row, index) => (
+          <article key={`${row.item.key}-${index}`} className="card-surface p-4">
+            <div className="flex items-start gap-2">
+              <label className="min-w-0 flex-1">
+                <span className="sr-only">Nome do hábito</span>
+                <textarea value={row.name} maxLength={48} rows={row.name.length > 30 ? 2 : 1} onChange={(event) => update(index, { name: event.target.value.replace(/\s*\n\s*/g, " ") })} className="block w-full resize-none rounded-xl border border-border bg-input px-3 py-2.5 text-sm font-semibold leading-snug outline-none focus:border-primary/60" />
+              </label>
+              <button type="button" disabled={rows.length <= 1} onClick={() => setRows((current) => current.filter((_, i) => i !== index))} aria-label={`Remover ${row.name}`} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-muted-foreground hover:bg-destructive/10 hover:text-destructive disabled:opacity-30">
+                <Trash2 className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+              {timed(row) ? (
+                <div className="flex items-center gap-2" role="group" aria-label="Meta em minutos">
+                  <button type="button" disabled={row.minutes <= 5} onClick={() => update(index, { minutes: row.minutes - 5, name: row.name === autoName(row) ? habitName({ key: row.item.key, minutes: row.minutes - 5 }, answers, finance) : row.name })} aria-label="Diminuir 5 minutos" className="grid h-9 w-9 place-items-center rounded-lg border border-border bg-secondary disabled:opacity-30"><Minus className="h-3.5 w-3.5" /></button>
+                  <span className="min-w-[56px] text-center font-mono text-sm font-bold">{row.minutes} min</span>
+                  <button type="button" disabled={row.minutes >= 120} onClick={() => update(index, { minutes: row.minutes + 5, name: row.name === autoName(row) ? habitName({ key: row.item.key, minutes: row.minutes + 5 }, answers, finance) : row.name })} aria-label="Aumentar 5 minutos" className="grid h-9 w-9 place-items-center rounded-lg border border-border bg-secondary disabled:opacity-30"><Plus className="h-3.5 w-3.5" /></button>
+                </div>
+              ) : (
+                <span className="rounded-full border border-primary/25 bg-primary/[0.07] px-2 py-1 font-mono text-[10px] font-bold text-primary">feito/não feito</span>
+              )}
+              {row.item.key !== "sleep" && row.item.key !== "skill" ? (
+                <label className="min-w-[150px] flex-1 sm:max-w-[240px]">
+                  <span className="sr-only">Trocar por outro hábito</span>
+                  <select value={row.item.key} onChange={(event) => swap(index, event.target.value as HabitKey)} className="w-full rounded-xl border border-border bg-input px-3 py-2.5 text-xs text-foreground outline-none focus:border-primary/60">
+                    {SWAP_OPTIONS.filter((option) => option.key === row.item.key || !usedKeys.some((key) => key === option.key || (["walk", "workout"].includes(key) && ["walk", "workout"].includes(option.key)))).map((option) => (
+                      <option key={option.key} value={option.key}>{option.key === row.item.key ? "Trocar por outro hábito" : habitName({ key: option.key, minutes: option.baseMinutes ?? 5 }, answers, finance)}</option>
+                    ))}
+                  </select>
+                </label>
+              ) : null}
+            </div>
+          </article>
+        ))}
+
+        <article className="card-surface flex items-center gap-3 p-4 opacity-80">
+          <span aria-hidden="true" className="text-lg leading-none">{HABIT_EMOJI.water}</span>
+          <span className="min-w-0 flex-1 text-sm font-semibold">Beber 3L de água</span>
+          <span className="rounded-full border border-border bg-secondary px-2 py-1 font-mono text-[10px] font-bold text-muted-foreground">FIXO</span>
+        </article>
+      </div>
+
+      <div className={STICKY_ACTIONS}>
+        <p className={`mb-2 text-center text-xs ${overTime ? "font-semibold text-destructive" : "text-muted-foreground"}`}>
+          {overTime ? `Passou do seu tempo livre: ${total} de ${answers.freeMinutes} min. Diminua alguma meta.` : `Total: ${total} de ${answers.freeMinutes} min por dia.`}
+        </p>
+        {emptyName ? <p className="mb-2 text-center text-xs font-semibold text-destructive">Dê um nome para cada hábito.</p> : null}
+        <div className="grid grid-cols-[auto_1fr] gap-2">
+          <button type="button" onClick={onCancel} className="rounded-xl border border-border bg-secondary px-4 py-3 text-xs font-bold">Cancelar</button>
+          <button type="button" disabled={overTime || emptyName} onClick={save} className="outdo-primary-button px-4 py-3 text-sm disabled:opacity-40">Salvar alterações</button>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Challenge in progress
+// ---------------------------------------------------------------------------
+
+function ActiveChallenge({ state, habits, log, finance, onToggle, onDismissMessage, onAbandon, onRedo }: {
   state: ChallengeState;
   habits: StoredHabit[];
   log: Record<string, string[]>;
+  finance: boolean;
   onToggle: (habitId: string) => void;
+  onDismissMessage: () => void;
   onAbandon: () => void;
   onRedo: () => void;
 }) {
   const level = CHALLENGE_LEVELS[state.levelIndex]!;
-  const plans = buildChallengePlans(state);
+  const plan = resolvePlan(stateContext(state));
+  const anchors = dayAnchors(plan, state.answers);
   const done = log[todayKey()] ?? [];
-  const linked = plans.map((plan) => ({ plan, habit: habits.find((habit) => habit.id === state.links[plan.slotId]) })).filter((item): item is { plan: ChallengePlan; habit: StoredHabit } => Boolean(item.habit));
-  const completed = linked.filter((item) => done.includes(item.habit.id)).length;
-  const dayProgress = linked.length ? Math.round((completed / linked.length) * 100) : 0;
-  const levelProgress = Math.min(100, Math.round(((state.day - 1 + dayProgress / 100) / level.days) * 100));
+  const rows = plan
+    .map((habit) => ({ habit, stored: habits.find((item) => item.id === state.links[habit.key]) }))
+    .filter((row): row is { habit: ResolvedHabit; stored: StoredHabit } => Boolean(row.stored));
+  const completed = rows.filter((row) => done.includes(row.stored.id)).length;
+  const dayComplete = rows.length > 0 && completed === rows.length;
+  const levelProgress = Math.min(100, Math.round(((state.day - 1 + (rows.length ? completed / rows.length : 0)) / level.days) * 100));
 
   return (
     <>
-      {state.message ? <div className="mt-5 rounded-[4px_15px_15px_15px] border border-primary/20 bg-primary/[0.06] p-4 text-xs leading-relaxed text-muted-foreground">{state.message}</div> : null}
+      {state.message ? (
+        <div className="mt-5 flex items-start gap-3 rounded-[4px_15px_15px_15px] border border-primary/20 bg-primary/[0.06] p-4">
+          <p className="min-w-0 flex-1 text-xs leading-relaxed">{state.message}</p>
+          <button type="button" onClick={onDismissMessage} aria-label="Fechar aviso" className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-muted-foreground"><X className="h-3.5 w-3.5" /></button>
+        </div>
+      ) : null}
+
       <section className="gold-card mt-5 p-5">
         <div className="flex items-start justify-between gap-3">
-          <div><p className="outdo-eyebrow">NÍVEL ATUAL</p><h2 className="mt-1 font-display text-3xl font-extrabold">{level.name}</h2><p className="mt-2 text-xs text-muted-foreground">{levelTone(state.levelIndex)}</p></div>
+          <div className="min-w-0"><p className="outdo-eyebrow">NÍVEL ATUAL</p><h2 className="mt-1 font-display text-3xl font-extrabold">{level.name}</h2></div>
           <span className="grid h-14 w-14 shrink-0 place-items-center rounded-[4px_17px_17px_17px] border border-primary/30 bg-primary/10 text-primary"><Trophy className="h-6 w-6" /></span>
         </div>
-        <div className="mt-5 flex items-end justify-between gap-3"><div><p className="font-display text-2xl font-extrabold">Dia {state.day} de {level.days}</p><p className="mt-1 text-[10px] text-muted-foreground">{completed}/{linked.length} hábitos concluídos hoje</p></div><span className="font-mono text-xs font-bold text-primary">{levelProgress}%</span></div>
+        <div className="mt-5 flex items-end justify-between gap-3">
+          <div><p className="font-display text-2xl font-extrabold">Dia {state.day} de {level.days}</p><p className="mt-1 text-[11px] text-muted-foreground">{completed} de {rows.length} hábitos marcados hoje</p></div>
+          <span className="font-mono text-xs font-bold text-primary">{levelProgress}%</span>
+        </div>
         <div className="mt-3 h-2 overflow-hidden rounded-full bg-secondary"><div className="h-full rounded-full bg-primary transition-[width] duration-200" style={{ width: `${levelProgress}%` }} /></div>
+        <div className="mt-4 flex items-center gap-3 border-t border-primary/15 pt-4">
+          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[3px_11px_11px_11px] border border-primary/25 bg-primary/10 text-primary"><ShieldCheck className="h-4 w-4" /></span>
+          <div className="min-w-0">
+            <p className="text-sm font-bold">{state.shields === 1 ? "1 escudo" : `${state.shields} escudos`}</p>
+            <p className="text-[11px] leading-relaxed text-muted-foreground">Faltam {7 - state.shieldProgress} {7 - state.shieldProgress === 1 ? "dia completo" : "dias completos"} para ganhar {state.shields === 0 ? "o primeiro" : "o próximo"}.</p>
+          </div>
+        </div>
       </section>
 
       <section className="mt-6">
-        <div className="flex items-center justify-between"><div><p className="outdo-eyebrow">HOJE</p><h2 className="mt-1 font-display text-xl font-extrabold">Feche o desafio</h2></div><span className="rounded-full border border-primary/20 bg-primary/5 px-3 py-1 text-[10px] font-bold text-primary">{completed}/{linked.length}</span></div>
+        <div className="flex items-center justify-between"><div><p className="outdo-eyebrow">HOJE</p><h2 className="mt-1 font-display text-xl font-extrabold">Feche o dia do desafio</h2></div><span className="rounded-full border border-primary/20 bg-primary/5 px-3 py-1 font-mono text-[10px] font-bold text-primary">{completed}/{rows.length}</span></div>
         <div className="mt-3 space-y-2">
-          {linked.map(({ plan, habit }, index) => {
-            const checked = done.includes(habit.id);
+          {rows.map(({ habit, stored }) => {
+            const checked = done.includes(stored.id);
+            const subtitle = habitSubtitle(habit, plan, anchors);
             return (
-              <button key={habit.id} type="button" onClick={() => onToggle(habit.id)} className={`card-surface flex w-full items-center gap-3 p-3.5 text-left ${checked ? "border-primary/30 bg-primary/[0.045]" : ""}`}>
-                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-border font-mono text-[9px] text-muted-foreground">{String(index + 1).padStart(2, "0")}</span>
-                <span className="min-w-0 flex-1"><span className={`block truncate text-sm font-semibold ${checked ? "text-muted-foreground line-through" : ""}`}>{habit.name}</span>{plan.target || plan.detail ? <span className="mt-0.5 block truncate text-[9px] text-muted-foreground">{[plan.target ? `hoje ${plan.target}` : "", plan.detail ?? ""].filter(Boolean).join(" · ")}</span> : null}</span>
-                <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-lg border ${checked ? "border-primary bg-primary text-primary-foreground" : "border-border"}`}>{checked ? <Check className="h-4 w-4" strokeWidth={3} /> : null}</span>
-              </button>
-            );
-          })}
-        </div>
-        {dayProgress === 100 ? <div className="mt-3 rounded-[4px_14px_14px_14px] border border-success/25 bg-success/[0.07] p-3 text-center text-xs font-bold text-success">Dia fechado. O nível continua amanhã.</div> : null}
-      </section>
-
-      <section className="card-surface mt-6 p-4">
-        <div className="flex items-center justify-between"><div><p className="outdo-eyebrow">MEDALHAS</p><h2 className="mt-1 font-display text-lg font-extrabold">Níveis concluídos</h2></div><Medal className="h-5 w-5 text-primary" /></div>
-        <div className="mt-4 grid grid-cols-3 gap-2">
-          {CHALLENGE_LEVELS.map((item, index) => {
-            const earned = state.medals.some((medal) => medal.level === item.name);
-            const { color, Icon } = LEVEL_MEDALS[index]!;
-            // Same diamond medal as Recompensas.
-            return (
-              <div key={item.name} className={`rounded-[4px_13px_13px_13px] border p-3 text-center ${earned ? "border-primary/25" : "border-border bg-background/45 opacity-75"}`}>
-                <div className="relative mx-auto mt-1 grid h-11 w-11 rotate-45 place-items-center rounded-[14px] border" style={{ borderColor: earned ? color : "var(--color-border)", background: earned ? `linear-gradient(135deg, color-mix(in oklab, ${color} 24%, var(--color-card)), var(--color-card))` : "var(--color-secondary)", color: earned ? color : "var(--color-muted-foreground)" }}>
-                  {earned ? <Icon className="h-4 w-4 -rotate-45" /> : <LockKeyhole className="h-3.5 w-3.5 -rotate-45" />}
-                </div>
-                <p className="mt-3 truncate font-mono text-[8px] font-bold">{item.name}</p>
-                <p className="mt-1 text-[8px] text-muted-foreground">{earned ? "Liberada" : `${item.days}D`}</p>
+              <div key={stored.id} className={`card-surface flex items-center gap-3 p-3.5 ${checked ? "border-primary/30 bg-primary/[0.045]" : ""}`}>
+                <button type="button" onClick={() => onToggle(stored.id)} aria-label={`${checked ? "Desmarcar" : "Marcar"} ${stored.name}`} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+                  <span aria-hidden="true" className="w-6 shrink-0 text-center text-lg leading-none">{stored.emoji ?? HABIT_EMOJI[habit.key]}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className={`block break-words text-sm font-semibold leading-snug ${checked ? "text-muted-foreground line-through" : ""}`}>{stored.name}</span>
+                    {subtitle ? <span className="mt-0.5 block text-[10px] text-muted-foreground">{subtitle}</span> : null}
+                  </span>
+                  <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-lg border ${checked ? "border-primary bg-primary text-primary-foreground" : "border-border"}`}>{checked ? <Check className="h-4 w-4" strokeWidth={3} /> : null}</span>
+                </button>
               </div>
             );
           })}
         </div>
+        {rows.some((row) => row.habit.key === "money") && finance ? (
+          <Link to="/financas" preload="intent" className="mt-2 inline-flex min-h-10 items-center text-xs font-semibold text-primary">Abrir Finanças para registrar os gastos</Link>
+        ) : null}
+        {dayComplete ? <div className="mt-3 rounded-[4px_14px_14px_14px] border border-success/25 bg-success/[0.07] p-3 text-center text-xs font-bold text-success">{dayClosedText(state.day, state.levelIndex)}</div> : null}
       </section>
+
+      <LevelMedals medals={state.medals} />
 
       <div className="mt-6 grid gap-2 sm:grid-cols-2">
         <button type="button" onClick={onRedo} className="flex items-center justify-center gap-2 rounded-xl border border-border bg-secondary px-4 py-3 text-xs font-bold"><RefreshCw className="h-4 w-4" /> Refazer perguntas</button>
@@ -556,105 +734,128 @@ function ActiveChallenge({ state, habits, log, onToggle, onAbandon, onRedo }: {
 }
 
 function Confirmation({ mode, onCancel, onConfirm }: { mode: "abandon" | "redo"; onCancel: () => void; onConfirm: () => void }) {
-  return (
-    <div className="fixed inset-0 z-[90] grid place-items-center bg-background/90 p-4" onClick={onCancel}>
-      <section className="card-surface w-full max-w-sm p-5" onClick={(event) => event.stopPropagation()}>
+  return createPortal(
+    <div className="nav-overlay-enter fixed inset-0 z-[90] grid place-items-center bg-background/90 p-4" onClick={onCancel}>
+      <section role="dialog" aria-modal="true" className="nav-sheet-enter card-surface w-full max-w-sm p-5" onClick={(event) => event.stopPropagation()}>
         <p className="outdo-eyebrow">CONFIRMAÇÃO</p>
-        <h3 className="mt-2 font-display text-xl font-extrabold">{mode === "abandon" ? "Abandonar este desafio?" : "Montar um novo desafio?"}</h3>
-        <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{mode === "abandon" ? "Seu histórico e suas medalhas permanecem salvos. Os hábitos continuam na Home, mas perdem a etiqueta Desafio." : "O desafio atual continua até você começar o novo. Histórico e medalhas permanecem salvos."}</p>
-        <div className="mt-5 grid grid-cols-2 gap-2"><button type="button" onClick={onCancel} className="rounded-xl border border-border bg-secondary py-3 text-xs font-bold">Cancelar</button><button type="button" onClick={onConfirm} className="outdo-primary-button py-3 text-xs">Confirmar</button></div>
+        <h3 className="mt-2 font-display text-xl font-extrabold">{mode === "abandon" ? "Abandonar este desafio?" : "Refazer as perguntas?"}</h3>
+        <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+          {mode === "abandon"
+            ? "Os hábitos continuam na sua Home, sem a etiqueta DESAFIO. O histórico e as medalhas ficam salvos."
+            : "O desafio atual continua valendo até você começar o novo. O histórico e as medalhas ficam salvos."}
+        </p>
+        <div className="mt-5 grid grid-cols-2 gap-2"><button type="button" onClick={onCancel} className="rounded-xl border border-border bg-secondary py-3 text-xs font-bold">Cancelar</button><button type="button" onClick={onConfirm} className="outdo-primary-button py-3 text-xs">{mode === "abandon" ? "Abandonar" : "Refazer"}</button></div>
       </section>
-    </div>
+    </div>,
+    document.body,
   );
 }
+
+// ---------------------------------------------------------------------------
+// Page
+// ---------------------------------------------------------------------------
 
 function Desafio() {
   const access = useAccessState();
   const locked = access.ready && !access.challenge;
   const unlocked = access.ready && access.challenge;
-  const [view, setView] = useState<View>("overview");
-  const [showInfo, setShowInfo] = useState(false);
-  const [confirmMode, setConfirmMode] = useState<"abandon" | "redo" | null>(null);
-  const [reviewAnswers, setReviewAnswers] = useState<ChallengeAnswers | null>(null);
-  const [reviewBlueprint, setReviewBlueprint] = useState<ChallengeTemplate[]>([]);
-  const [savedAnswers, setSavedAnswers, answersLoaded] = useStored<ChallengeAnswers | null>("challengeAnswers", null);
-  const [state, setState, stateLoaded] = useStored<ChallengeState | null>("challengeState", null);
-  const [habits, setHabits, habitsLoaded] = useStored<StoredHabit[]>("habits", []);
+  const finance = access.finance_ai;
+
+  const [stored, setStored, stateLoaded] = useStored<StoredChallenge | null>("challengeState", null);
+  const [draft, setDraft, draftLoaded] = useStored<ChallengeDraft | null>("challengeDraft", null);
+  const [habits, setHabits, habitsLoaded] = useStored<StoredHabit[]>("habits", DEFAULT_HABITS);
   const [log, setLog, logLoaded] = useStored<Record<string, string[]>>("habitLog", {});
 
+  const [viewChoice, setView] = useState<View | null>(null);
+  const [answers, setAnswers] = useState<ChallengeAnswers | null>(null);
+  const [base, setBase] = useState<PlanItem[]>([]);
+  const [showHow, setShowHow] = useState(false);
+  const [confirmMode, setConfirmMode] = useState<"abandon" | "redo" | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const active = isCurrentChallenge(stored) && stored.status === "active" ? stored : null;
+  const completed = isCurrentChallenge(stored) && stored.status === "completed" ? stored : null;
+
+  // Revalidate the purchase every time the tab opens (a purchase may have just been approved).
   useEffect(() => { void getAccessState(); }, []);
 
-  useEffect(() => {
-    if (!stateLoaded || !habitsLoaded || !logLoaded || !state || state.status !== "active") return;
-    const synced = syncChallengeState(state, habits, log);
-    if (!sameState(state, synced.state)) setState(synced.state);
-    if (synced.changed) setHabits(synced.habits);
-  }, [habits, habitsLoaded, log, logLoaded, setHabits, setState, state, stateLoaded]);
+  // Closed the app in the middle of the questions: continue where it stopped.
+  const view: View = viewChoice ?? (unlocked && draft && !active ? "questions" : "home");
 
-  const beginQuestions = () => {
+  useEffect(() => {
+    if (!unlocked || !active || !habitsLoaded || !logLoaded) return;
+    const synced = syncChallengeState(active, habits, log);
+    if (JSON.stringify(synced.state) !== JSON.stringify(active)) setStored(synced.state);
+    if (synced.changed) setHabits(synced.habits);
+  }, [active, habits, habitsLoaded, log, logLoaded, setHabits, setStored, unlocked]);
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }, [view]);
+
+  const phrases = useMemo(() => {
+    if (!answers) return [];
+    return buildingPhrases(answers, resolvePlan({ answers, base, finance, levelIndex: 0, wakeDays: 0, sleepDays: 0 }));
+  }, [answers, base, finance]);
+
+  const showResult = useMemo(() => () => setView("result"), []);
+
+  const beginQuestions = (fromCurrent: boolean) => {
     if (!unlocked) return;
-    setReviewAnswers(null);
-    setReviewBlueprint([]);
+    if (!draft || fromCurrent) setDraft({ step: 0, answers: fromCurrent && active ? { ...active.answers } : {} });
     setView("questions");
   };
 
-  const review = (answers: ChallengeAnswers) => {
-    setReviewAnswers(answers);
-    setReviewBlueprint(createBlueprint(answers));
-    setView("review");
+  const finishQuestions = (finalAnswers: ChallengeAnswers) => {
+    const cleaned: ChallengeAnswers = { ...finalAnswers, skillName: finalAnswers.goals.includes("skill") ? finalAnswers.skillName.trim() : "" };
+    setAnswers(cleaned);
+    setBase(createBaseItems(cleaned));
+    setView("building");
   };
 
-  const start = (blueprint: ChallengeTemplate[]) => {
-    if (!unlocked || !reviewAnswers || !habitsLoaded) return;
-    const created = createChallengeState(reviewAnswers, blueprint);
-    // "Refazer perguntas" keeps the current challenge running until the new one starts.
-    const replacing = state?.status === "active" ? state : null;
-    const previousHistory = replacing
-      ? [...replacing.history, { id: crypto.randomUUID(), type: "abandoned" as const, level: CHALLENGE_LEVELS[replacing.levelIndex]!.name, date: todayKey(), note: "Desafio refeito com novas respostas." }]
-      : state?.history ?? [];
-    const nextState: ChallengeState = state
-      ? {
-          ...created,
-          medals: [...state.medals],
-          history: [...previousHistory, ...created.history],
-        }
-      : created;
-    const baseHabits = replacing ? detachChallenge(habits, replacing.id) : habits;
-    const applied = applyChallengePlans(baseHabits, nextState);
-    setSavedAnswers(reviewAnswers);
+  const start = () => {
+    if (!unlocked || !answers || !habitsLoaded) return;
+    const state = createChallengeState({ answers, base, finance, previous: stored });
+    const cleanHabits = isCurrentChallenge(stored) ? detachChallenge(habits, stored.id) : detachAllChallengeTags(habits);
+    const applied = applyChallengePlan(cleanHabits, state);
     setHabits(applied.habits);
-    setState({ ...nextState, links: applied.links });
-    setView("overview");
+    setStored({ ...state, links: applied.links });
+    setDraft(null);
+    setAnswers(null);
+    setView("home");
+    setNotice(typeof navigator !== "undefined" && navigator.onLine === false
+      ? "Sem internet agora. Seu desafio ficou salvo neste aparelho e vai para a sua conta quando a conexão voltar."
+      : null);
   };
 
-  const confirm = (mode: "abandon" | "redo") => {
-    setConfirmMode(null);
-    if (mode === "redo") beginQuestions();
-    else archiveCurrent();
-  };
-
-  const archiveCurrent = () => {
-    if (!state) return;
-    const level = CHALLENGE_LEVELS[state.levelIndex]!.name;
-    setHabits(detachChallenge(habits, state.id));
-    const { message: _message, ...archived } = state;
-    setState({
-      ...archived,
+  const abandon = () => {
+    if (!active) return;
+    setHabits(detachChallenge(habits, active.id));
+    const { message: _message, ...rest } = active;
+    setStored({
+      ...rest,
       status: "abandoned",
-      history: [...state.history, { id: crypto.randomUUID(), type: "abandoned", level, date: todayKey(), note: "Desafio abandonado." }],
+      history: [...active.history, { id: crypto.randomUUID(), type: "abandoned", level: CHALLENGE_LEVELS[active.levelIndex]!.name, date: todayKey(), note: "Desafio abandonado." }],
     });
+    setConfirmMode(null);
   };
 
   const toggle = (habitId: string) => {
     const today = todayKey();
     setLog((current) => {
-      const done = current[today] ?? [];
-      return { ...current, [today]: done.includes(habitId) ? done.filter((id) => id !== habitId) : [...done, habitId] };
+      const doneToday = current[today] ?? [];
+      return { ...current, [today]: doneToday.includes(habitId) ? doneToday.filter((id) => id !== habitId) : [...doneToday, habitId] };
     });
   };
 
-  const active = state?.status === "active" ? state : null;
-  const complete = state?.status === "completed" ? state : null;
+  const dismissMessage = () => {
+    if (!active) return;
+    const { message: _message, ...rest } = active;
+    setStored(rest);
+  };
+
+  const loading = !access.ready || (unlocked && (!stateLoaded || !draftLoaded));
+  const howAction = locked || active ? null : { label: draft ? INTRO.resume : INTRO.start, onClick: () => { setShowHow(false); beginQuestions(false); } };
 
   return (
     <Screen>
@@ -664,29 +865,60 @@ function Desafio() {
         subtitle="Um desafio montado pra sua rotina, que começa leve e sobe de nível até o Monk Mode."
         action={<span className={`grid h-11 w-11 place-items-center rounded-[3px_13px_13px_13px] border ${locked ? "border-border bg-secondary text-muted-foreground" : "border-primary/30 bg-primary/10 text-primary"}`}>{locked ? <LockKeyhole className="h-5 w-5" /> : <Sparkles className="h-5 w-5" />}</span>}
       />
-      <button type="button" onClick={() => setShowInfo(true)} className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-primary"><CircleHelp className="h-3.5 w-3.5" /> Como funciona?</button>
 
-      {locked ? <LockedPreview /> : null}
+      {notice ? <div role="status" className="mt-5 rounded-[4px_15px_15px_15px] border border-primary/20 bg-primary/[0.06] p-4 text-xs leading-relaxed">{notice}</div> : null}
 
-      {!locked && view === "overview" && active ? (
-        <ActiveChallenge state={active} habits={habits} log={log} onToggle={toggle} onAbandon={() => setConfirmMode("abandon")} onRedo={() => setConfirmMode("redo")} />
+      {loading ? <LoadingCard /> : null}
+
+      {!loading && locked ? (
+        <>
+          <IntroCard locked draftStep={null} onStart={() => undefined} onHow={() => setShowHow(true)} />
+          <SamplePlan />
+        </>
       ) : null}
 
-      {!locked && view === "overview" && !active ? (
-        <section className="gold-card mt-5 p-5 text-center">
-          <span className="outdo-glyph-box mx-auto grid h-14 w-14 place-items-center text-primary"><Trophy className="h-6 w-6" /></span>
-          <p className="outdo-eyebrow mt-4">{complete ? "DESAFIO CONCLUÍDO" : "PRONTO PARA COMEÇAR"}</p>
-          <h2 className="mt-2 font-display text-2xl font-extrabold">{complete ? "Você chegou ao Monk Mode." : "Sua rotina vira um plano."}</h2>
-          <p className="mx-auto mt-2 max-w-sm text-xs leading-relaxed text-muted-foreground">{complete ? "As medalhas e o histórico continuam salvos. Quando quiser, monte um novo desafio." : "Responda cinco perguntas. O Outdo ajusta os hábitos, o tempo e a dificuldade."}</p>
-          <button type="button" onClick={beginQuestions} disabled={!unlocked || !answersLoaded || !stateLoaded || !habitsLoaded} className="outdo-primary-button mt-5 w-full py-3.5 text-sm disabled:opacity-35">{savedAnswers || state ? "Refazer perguntas" : "Começar meu desafio"}</button>
-        </section>
+      {!loading && unlocked && view === "home" && active ? (
+        <ActiveChallenge state={active} habits={habits} log={log} finance={finance} onToggle={toggle} onDismissMessage={dismissMessage} onAbandon={() => setConfirmMode("abandon")} onRedo={() => setConfirmMode("redo")} />
       ) : null}
 
-      {!locked && view === "questions" ? <Questions initial={savedAnswers} onCancel={() => setView("overview")} onReview={review} /> : null}
-      {!locked && view === "review" && reviewAnswers ? <Review answers={reviewAnswers} initialBlueprint={reviewBlueprint} onBack={() => setView("questions")} onStart={start} /> : null}
+      {!loading && unlocked && view === "home" && !active ? (
+        <>
+          {completed ? (
+            <div className="mt-6 rounded-[4px_15px_15px_15px] border border-success/25 bg-success/[0.07] p-4 text-sm leading-relaxed">
+              <p className="font-bold text-success">Você terminou o Monk Mode.</p>
+              <p className="mt-1 text-xs text-muted-foreground">As 3 medalhas estão salvas. Quando quiser, monte um desafio novo.</p>
+            </div>
+          ) : null}
+          <IntroCard locked={false} draftStep={draft ? Math.min(draft.step, QUESTION_COUNT - 1) : null} onStart={() => beginQuestions(false)} onHow={() => setShowHow(true)} />
+          {completed ? <LevelMedals medals={completed.medals} /> : null}
+        </>
+      ) : null}
 
-      {showInfo ? <HowItWorks locked={locked} onClose={() => setShowInfo(false)} onStart={() => { setShowInfo(false); beginQuestions(); }} /> : null}
-      {confirmMode ? <Confirmation mode={confirmMode} onCancel={() => setConfirmMode(null)} onConfirm={() => confirm(confirmMode)} /> : null}
+      {!loading && unlocked && view === "questions" && draft ? (
+        <Questions draft={draft} onChange={setDraft} onExit={() => setView("home")} onDone={finishQuestions} />
+      ) : null}
+
+      {!loading && unlocked && view === "building" && answers ? <Building phrases={phrases} onDone={showResult} /> : null}
+
+      {!loading && unlocked && view === "result" && answers ? (
+        <Result answers={answers} base={base} finance={finance} canStart={habitsLoaded} onStart={start} onEdit={() => setView("edit")} />
+      ) : null}
+
+      {!loading && unlocked && view === "edit" && answers ? (
+        <EditPlan answers={answers} base={base} finance={finance} onCancel={() => setView("result")} onSave={(next) => { setBase(next); setView("result"); }} />
+      ) : null}
+
+      {showHow ? <HowItWorks locked={locked} action={howAction} onClose={() => setShowHow(false)} /> : null}
+      {confirmMode ? (
+        <Confirmation
+          mode={confirmMode}
+          onCancel={() => setConfirmMode(null)}
+          onConfirm={() => {
+            if (confirmMode === "abandon") abandon();
+            else { setConfirmMode(null); beginQuestions(true); }
+          }}
+        />
+      ) : null}
     </Screen>
   );
 }
