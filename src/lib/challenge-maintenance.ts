@@ -3,7 +3,7 @@ import { supabase } from "./supabase";
 
 // Temporarily pause the Desafio UI and automatic level progression.
 // Purchased entitlements, saved answers, history and medals remain intact.
-export const CHALLENGE_IN_MAINTENANCE = true;
+export const CHALLENGE_IN_MAINTENANCE = false;
 
 // While in maintenance, these accounts (lowercase e-mails) already see the new Desafio for testing.
 // This is a UI switch only: access to the module is still decided by the purchase entitlement.
