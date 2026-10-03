@@ -863,7 +863,7 @@ function Desafio() {
         eyebrow="OUTDO / CHALLENGE"
         title="Desafio Outdo"
         subtitle="Um desafio montado pra sua rotina, que começa leve e sobe de nível até o Monk Mode."
-        action={<span className={`grid h-11 w-11 place-items-center rounded-[3px_13px_13px_13px] border ${locked ? "border-border bg-secondary text-muted-foreground" : "border-primary/30 bg-primary/10 text-primary"}`}>{locked ? <LockKeyhole className="h-5 w-5" /> : <Sparkles className="h-5 w-5" />}</span>}
+        action={<span className={`grid h-11 w-11 place-items-center rounded-[3px_13px_13px_13px] border ${locked ? "border-border bg-secondary text-muted-foreground" : "border-primary/30 bg-primary/10 text-primary"}`}>{locked ? <LockKeyhole className="h-5 w-5" /> : <Trophy className="h-5 w-5" />}</span>}
       />
 
       {notice ? <div role="status" className="mt-5 rounded-[4px_15px_15px_15px] border border-primary/20 bg-primary/[0.06] p-4 text-xs leading-relaxed">{notice}</div> : null}
