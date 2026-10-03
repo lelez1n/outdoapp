@@ -662,7 +662,7 @@ function Desafio() {
         eyebrow="OUTDO / CHALLENGE"
         title="Desafio Outdo"
         subtitle="Um desafio montado pra sua rotina, que começa leve e sobe de nível até o Monk Mode."
-        action={<span className={`grid h-11 w-11 place-items-center rounded-[3px_13px_13px_13px] border ${locked ? "border-border bg-secondary text-muted-foreground" : "border-primary/30 bg-primary/10 text-primary"}`}>{locked ? <LockKeyhole className="h-5 w-5" /> : <Sparkles className="h-5 w-5" />}</span>}
+        action={<span className={`grid h-11 w-11 place-items-center rounded-[3px_13px_13px_13px] border ${locked ? "border-border bg-secondary text-muted-foreground" : "border-primary/30 bg-primary/10 text-primary"}`}>{locked ? <LockKeyhole className="h-5 w-5" /> : <Trophy className="h-5 w-5" />}</span>}
       />
       <button type="button" onClick={() => setShowInfo(true)} className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-primary"><CircleHelp className="h-3.5 w-3.5" /> Como funciona?</button>
 
