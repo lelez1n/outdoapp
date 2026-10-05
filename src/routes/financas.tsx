@@ -359,6 +359,83 @@ function CashDonut({ income, expense, available }: { income: number; expense: nu
   );
 }
 
+
+type MonthComparison = ReturnType<typeof monthSummary> & { key: string; label: string };
+
+function MonthlyComparisonChart({ months }: { months: MonthComparison[] }) {
+  const series = [
+    { key: "entrou", label: "Entradas", color: "text-success", swatch: "bg-success" },
+    { key: "saiu", label: "Gastos", color: "text-destructive", swatch: "bg-destructive" },
+    { key: "livre", label: "Livre", color: "text-primary", swatch: "bg-primary" },
+  ] as const;
+  const values = months.flatMap((month) => series.map((item) => month[item.key]));
+  const maximum = Math.max(1, ...values);
+  const minimum = Math.min(0, ...values);
+  const y = (value: number) => 20 + ((maximum - value) / (maximum - minimum)) * 160;
+  const zeroY = y(0);
+  const hasData = values.some((value) => value !== 0);
+  const ticks = hasData ? [maximum, maximum / 2, 0, ...(minimum < 0 ? [minimum] : [])] : [0];
+  const compact = (value: number) => new Intl.NumberFormat("pt-BR", {
+    notation: "compact",
+    maximumFractionDigits: 1,
+  }).format(value);
+
+  return (
+    <div className="border-b border-border p-4">
+      <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-[10px] text-muted-foreground">
+        {series.map((item) => (
+          <span key={item.key} className="flex items-center gap-1.5">
+            <span className={`h-2 w-2 rounded-full ${item.swatch}`} />
+            {item.label}
+          </span>
+        ))}
+      </div>
+      <svg
+        viewBox="0 0 360 216"
+        className="mt-3 block w-full"
+        role="img"
+        aria-label={`Comparação financeira dos últimos três meses. ${months.map((month) => `${month.label}: entradas ${currency(month.entrou)}, gastos ${currency(month.saiu)}, livre ${currency(month.livre)}`).join(". ")}`}
+      >
+        {ticks.map((value) => (
+          <g key={value}>
+            <line x1="44" x2="352" y1={y(value)} y2={y(value)} className="stroke-border" strokeOpacity={value === 0 ? 0.9 : 0.4} strokeDasharray={value === 0 ? undefined : "3 4"} />
+            <text x="37" y={y(value) + 3} textAnchor="end" className="fill-current text-muted-foreground" fontSize="9">{compact(value)}</text>
+          </g>
+        ))}
+        {months.map((month, index) => {
+          const center = 95 + index * 103;
+          return (
+            <g key={month.key}>
+              {series.map((item, seriesIndex) => {
+                const value = month[item.key];
+                const barY = value >= 0 ? y(value) : zeroY;
+                const height = Math.abs(y(value) - zeroY);
+                return (
+                  <g key={item.key}>
+                    <rect
+                      x={center - 33 + seriesIndex * 24}
+                      y={barY}
+                      width="18"
+                      height={height}
+                      rx={Math.min(3, height / 2)}
+                      className={`fill-current ${item.key === "livre" && value < 0 ? "text-destructive" : item.color}`}
+                    >
+                      <title>{`${month.label} · ${item.label}: ${currency(value)}`}</title>
+                    </rect>
+                    {value === 0 ? <line x1={center - 33 + seriesIndex * 24} x2={center - 15 + seriesIndex * 24} y1={zeroY} y2={zeroY} className={`stroke-current ${item.color}`} strokeWidth="2" /> : null}
+                  </g>
+                );
+              })}
+              <text x={center} y="204" textAnchor="middle" className="fill-current text-muted-foreground" fontSize="11" fontWeight="600">{month.label}</text>
+            </g>
+          );
+        })}
+      </svg>
+      {!hasData ? <p className="mt-1 text-center text-[10px] text-muted-foreground">Registre movimentações para comparar seus meses.</p> : null}
+    </div>
+  );
+}
+
 function Financas() {
   const access = useAccessState();
   const locked = access.ready && !access.finance_ai;
@@ -1067,6 +1144,7 @@ function Financas() {
           <span className="text-[10px] text-muted-foreground">3 meses</span>
         </div>
         <div className="card-surface mt-3 overflow-hidden">
+          <MonthlyComparisonChart months={comparison} />
           {comparison.map((item, index) => (
             <div key={item.key} className={`grid grid-cols-[auto_1fr] gap-3 px-4 py-3 ${index ? "border-t border-border" : ""}`}>
               <div className="w-12 text-xs font-bold">{item.label}</div>
