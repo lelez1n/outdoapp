@@ -1,7 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Crown, Diamond, Flame, LockKeyhole, ShieldCheck, Sparkles, Target, Trophy, Zap, type LucideIcon } from "lucide-react";
 import { Screen, ScreenHeader } from "@/components/Screen";
-import { addDays, todayKey, useStored } from "@/lib/store";
+import { useStored } from "@/lib/store";
+import { habitStreak, type HabitSchedule } from "@/lib/habit-schedule";
 
 export const Route = createFileRoute("/recompensas")({
   head: () => ({
@@ -26,20 +27,13 @@ const MILESTONES: Milestone[] = [
   { days: 365, name: "Final Boss", description: "Um ano inteiro vivendo o sistema Outdo.", color: "#E7E9ED", Icon: Trophy },
 ];
 
-type Habit = { id: string };
+type Habit = HabitSchedule & { id: string };
 
 function Recompensas() {
   const [habits] = useStored<Habit[]>("habits", []);
   const [log] = useStored<Record<string, string[]>>("habitLog", {});
 
-  const todayDone = log[todayKey()] ?? [];
-  let streak = 0;
-  for (let i = 1; i < 400; i++) {
-    const done = log[todayKey(addDays(new Date(), -i))] ?? [];
-    if (habits.length > 0 && habits.every((habit) => done.includes(habit.id))) streak++;
-    else break;
-  }
-  if (habits.length > 0 && habits.every((habit) => todayDone.includes(habit.id))) streak++;
+  const streak = habitStreak(habits, log);
 
   const unlockedCount = MILESTONES.filter((milestone) => streak >= milestone.days).length;
   const nextIndex = MILESTONES.findIndex((milestone) => streak < milestone.days);
@@ -91,3 +85,4 @@ function Recompensas() {
     </Screen>
   );
 }
+

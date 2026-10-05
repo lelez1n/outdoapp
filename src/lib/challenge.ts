@@ -1,4 +1,5 @@
 import { addDays, todayKey } from "./store";
+import { ALL_HABIT_DAYS, habitWeekdays, withHabitWeekdays, type HabitSchedule } from "./habit-schedule";
 import {
   habitName,
   habitSubtitle,
@@ -375,9 +376,11 @@ export type ChallengeHabitMeta = {
   /** Last name the challenge wrote; if the user renamed the habit, the name is kept. */
   autoName?: string;
   detail?: string;
+  /** Restore the user's weekly routine when this challenge habit is detached. */
+  previousWeekdays?: number[];
 };
 
-export type StoredHabit = {
+export type StoredHabit = HabitSchedule & {
   id: string;
   name: string;
   emoji?: string;
@@ -507,7 +510,11 @@ export function applyChallengePlan(habits: StoredHabit[], state: ChallengeState,
   const level = CHALLENGE_LEVELS[state.levelIndex]!.name;
 
   next.forEach((habit) => {
-    if (habit.challenge?.challengeId === state.id && !activeKeys.has(habit.challenge.slotId as HabitKey)) delete habit.challenge;
+    if (habit.challenge?.challengeId === state.id && !activeKeys.has(habit.challenge.slotId as HabitKey)) {
+      const restored = restoreHabitSchedule(habit);
+      Object.assign(habit, restored);
+      delete habit.challenge;
+    }
   });
 
   plan.forEach((resolved) => {
@@ -528,11 +535,12 @@ export function applyChallengePlan(habits: StoredHabit[], state: ChallengeState,
       const previousAuto = existing.challenge?.challengeId === state.id ? existing.challenge.autoName : undefined;
       // Rename only names the challenge wrote itself (or a habit just linked); keep the user's own renames.
       const rename = previousAuto === undefined || existing.name === previousAuto;
-      next[index] = { ...existing, name: rename ? resolved.name : existing.name, challenge: meta };
+      const previousWeekdays = existing.challenge?.previousWeekdays ?? habitWeekdays(existing, state.dayDate);
+      next[index] = { ...withHabitWeekdays(existing, ALL_HABIT_DAYS, state.dayDate), name: rename ? resolved.name : existing.name, challenge: { ...meta, previousWeekdays } };
       links[resolved.key] = existing.id;
     } else {
       const id = `challenge-${state.id}-${resolved.key}`;
-      next.push({ id, name: resolved.name, emoji: HABIT_EMOJI[resolved.key], challenge: meta });
+      next.push({ id, name: resolved.name, emoji: HABIT_EMOJI[resolved.key], createdOn: state.dayDate, challenge: { ...meta, previousWeekdays: ALL_HABIT_DAYS } });
       links[resolved.key] = id;
     }
   });
@@ -544,12 +552,18 @@ export function applyChallengePlan(habits: StoredHabit[], state: ChallengeState,
   };
 }
 
+function restoreHabitSchedule(habit: StoredHabit) {
+  const next = { ...habit };
+  delete next.challenge;
+  return habit.challenge?.previousWeekdays
+    ? withHabitWeekdays(next, habit.challenge.previousWeekdays, challengeToday())
+    : next;
+}
+
 export function detachChallenge(habits: StoredHabit[], challengeId?: string) {
   return habits.map((habit) => {
     if (!habit.challenge || (challengeId && habit.challenge.challengeId !== challengeId)) return habit;
-    const next = { ...habit };
-    delete next.challenge;
-    return next;
+    return restoreHabitSchedule(habit);
   });
 }
 
