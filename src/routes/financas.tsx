@@ -360,19 +360,22 @@ function CashDonut({ income, expense, available }: { income: number; expense: nu
 }
 
 
+
+type ComparisonPeriod = "3" | "6" | "year";
 type MonthComparison = ReturnType<typeof monthSummary> & { key: string; label: string };
 
 function MonthlyComparisonChart({ months }: { months: MonthComparison[] }) {
   const series = [
-    { key: "entrou", label: "Entradas", color: "text-success", swatch: "bg-success" },
-    { key: "saiu", label: "Gastos", color: "text-destructive", swatch: "bg-destructive" },
-    { key: "livre", label: "Livre", color: "text-primary", swatch: "bg-primary" },
+    { key: "entrou", label: "Entradas", color: "bg-success" },
+    { key: "saiu", label: "Gastos", color: "bg-destructive" },
+    { key: "reservado", label: "Reservas", color: "bg-warning" },
+    { key: "livre", label: "Livre", color: "bg-primary" },
   ] as const;
   const values = months.flatMap((month) => series.map((item) => month[item.key]));
   const maximum = Math.max(1, ...values);
   const minimum = Math.min(0, ...values);
-  const y = (value: number) => 20 + ((maximum - value) / (maximum - minimum)) * 160;
-  const zeroY = y(0);
+  const position = (value: number) => ((maximum - value) / (maximum - minimum)) * 100;
+  const zeroPosition = position(0);
   const hasData = values.some((value) => value !== 0);
   const ticks = hasData ? [maximum, maximum / 2, 0, ...(minimum < 0 ? [minimum] : [])] : [0];
   const compact = (value: number) => new Intl.NumberFormat("pt-BR", {
@@ -381,57 +384,63 @@ function MonthlyComparisonChart({ months }: { months: MonthComparison[] }) {
   }).format(value);
 
   return (
-    <div className="border-b border-border p-4">
-      <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-[10px] text-muted-foreground">
+    <div className="border-b border-border bg-background/25 px-4 pb-4 pt-5">
+      <p className="mb-4 text-[9px] text-muted-foreground">Valores em R$</p>
+      <div className="overflow-x-auto pb-2">
+        <div
+          role="img"
+          aria-label={`Comparação financeira de ${months.length} meses. ${months.map((month) => `${month.label}: entradas ${currency(month.entrou)}, gastos ${currency(month.saiu)}, reservas ${currency(month.reservado)}, livre ${currency(month.livre)}`).join(". ")}`}
+          className="relative grid grid-cols-[36px_minmax(0,1fr)] pt-2"
+          style={months.length > 3 ? { minWidth: 36 + months.length * 76 } : undefined}
+        >
+          <div aria-hidden="true" className="relative h-48">
+            {ticks.map((value) => (
+              <span key={value} className="absolute right-2 -translate-y-1/2 whitespace-nowrap text-[9px] tabular-nums text-muted-foreground" style={{ top: `${position(value)}%` }}>{compact(value)}</span>
+            ))}
+          </div>
+          <div aria-hidden="true" className="relative">
+            <div className="pointer-events-none absolute inset-x-0 top-0 h-48">
+              {ticks.map((value) => (
+                <div key={value} className={`absolute inset-x-0 border-t ${value === 0 ? "border-border" : "border-dashed border-border/40"}`} style={{ top: `${position(value)}%` }} />
+              ))}
+            </div>
+            <div className="relative flex">
+              {months.map((month) => (
+                <div key={month.key} className="min-w-0 flex-1 px-1.5 sm:px-3">
+                  <div className="mx-auto flex h-48 max-w-28 gap-1.5">
+                    {series.map((item) => {
+                      const value = month[item.key];
+                      return (
+                        <div key={item.key} className="relative h-full min-w-0 flex-1" title={`${month.label} · ${item.label}: ${currency(value)}`}>
+                          <div
+                            className={`absolute inset-x-0 ${value < 0 ? "rounded-b-md" : "rounded-t-md"} ${item.key === "livre" && value < 0 ? "bg-destructive/60" : item.color} transition-[height,top] duration-500 ease-out motion-reduce:transition-none`}
+                            style={{
+                              top: `${value >= 0 ? position(value) : zeroPosition}%`,
+                              height: `${Math.abs(position(value) - zeroPosition)}%`,
+                            }}
+                          />
+                          {value === 0 ? <div className={`absolute inset-x-0 h-px ${item.color} opacity-50`} style={{ top: `${zeroPosition}%` }} /> : null}
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <p className="mt-3 whitespace-nowrap text-center text-[10px] font-semibold text-muted-foreground">{month.label}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+      {months.length > 3 ? <p className="mt-1 text-center text-[9px] text-muted-foreground">Deslize para comparar todos os meses.</p> : null}
+      {!hasData ? <p className="mt-2 text-center text-[10px] text-muted-foreground">Registre movimentações para comparar seus meses.</p> : null}
+      <div className="mt-4 flex flex-wrap gap-2 border-t border-border/60 pt-4">
         {series.map((item) => (
-          <span key={item.key} className="flex items-center gap-1.5">
-            <span className={`h-2 w-2 rounded-full ${item.swatch}`} />
+          <span key={item.key} className="flex items-center gap-1.5 rounded-full border border-border bg-secondary/45 px-2.5 py-1.5 text-[10px] font-semibold">
+            <span className={`h-2 w-2 rounded-full ${item.color}`} />
             {item.label}
           </span>
         ))}
       </div>
-      <svg
-        viewBox="0 0 360 216"
-        className="mt-3 block w-full"
-        role="img"
-        aria-label={`Comparação financeira dos últimos três meses. ${months.map((month) => `${month.label}: entradas ${currency(month.entrou)}, gastos ${currency(month.saiu)}, livre ${currency(month.livre)}`).join(". ")}`}
-      >
-        {ticks.map((value) => (
-          <g key={value}>
-            <line x1="44" x2="352" y1={y(value)} y2={y(value)} className="stroke-border" strokeOpacity={value === 0 ? 0.9 : 0.4} strokeDasharray={value === 0 ? undefined : "3 4"} />
-            <text x="37" y={y(value) + 3} textAnchor="end" className="fill-current text-muted-foreground" fontSize="9">{compact(value)}</text>
-          </g>
-        ))}
-        {months.map((month, index) => {
-          const center = 95 + index * 103;
-          return (
-            <g key={month.key}>
-              {series.map((item, seriesIndex) => {
-                const value = month[item.key];
-                const barY = value >= 0 ? y(value) : zeroY;
-                const height = Math.abs(y(value) - zeroY);
-                return (
-                  <g key={item.key}>
-                    <rect
-                      x={center - 33 + seriesIndex * 24}
-                      y={barY}
-                      width="18"
-                      height={height}
-                      rx={Math.min(3, height / 2)}
-                      className={`fill-current ${item.key === "livre" && value < 0 ? "text-destructive" : item.color}`}
-                    >
-                      <title>{`${month.label} · ${item.label}: ${currency(value)}`}</title>
-                    </rect>
-                    {value === 0 ? <line x1={center - 33 + seriesIndex * 24} x2={center - 15 + seriesIndex * 24} y1={zeroY} y2={zeroY} className={`stroke-current ${item.color}`} strokeWidth="2" /> : null}
-                  </g>
-                );
-              })}
-              <text x={center} y="204" textAnchor="middle" className="fill-current text-muted-foreground" fontSize="11" fontWeight="600">{month.label}</text>
-            </g>
-          );
-        })}
-      </svg>
-      {!hasData ? <p className="mt-1 text-center text-[10px] text-muted-foreground">Registre movimentações para comparar seus meses.</p> : null}
     </div>
   );
 }
@@ -443,6 +452,8 @@ function Financas() {
   const [chat, setChat] = useStored<ChatMessage[]>("financeChat", []);
   const [bills, setBills] = useStored<FinanceBill[]>("financeBills", []);
   const [ref, setRef] = useState(() => new Date());
+  const [comparisonPeriod, setComparisonPeriod] = useState<ComparisonPeriod>("3");
+  const [comparisonSelection, setComparisonSelection] = useState<{ scope: string; keys: string[] }>({ scope: "", keys: [] });
   const [form, setForm] = useState<TxKind | null>(null);
   const [amount, setAmount] = useState("");
   const [category, setCategory] = useState("");
@@ -499,9 +510,9 @@ function Financas() {
     return [...map.entries()].sort((a, b) => b[1] - a[1]);
   }, [gastos]);
 
-  const comparison = useMemo(() => {
-    return [2, 1, 0].map((offset) => {
-      const date = new Date(ref.getFullYear(), ref.getMonth() - offset, 1);
+  const comparisonMonths = useMemo(() => {
+    return Array.from({ length: 12 }, (_, index) => {
+      const date = new Date(ref.getFullYear(), ref.getMonth() - (11 - index), 1);
       const summary = monthSummary(sourceTxs.filter((tx) => txMonthMatches(tx, date)));
       return {
         key: monthKey(date),
@@ -510,6 +521,23 @@ function Financas() {
       };
     });
   }, [ref, sourceTxs]);
+
+  const comparisonScope = `${monthKey(ref)}-${comparisonPeriod}`;
+  const presetMonths = comparisonPeriod === "year"
+    ? comparisonMonths.filter((month) => month.key.startsWith(`${ref.getFullYear()}-`))
+    : comparisonMonths.slice(-Number(comparisonPeriod));
+  const selectedMonthKeys = comparisonSelection.scope === comparisonScope
+    ? comparisonSelection.keys
+    : presetMonths.map((month) => month.key);
+  const comparison = comparisonMonths.filter((month) => selectedMonthKeys.includes(month.key));
+
+  const toggleComparisonMonth = (key: string) => {
+    setComparisonSelection((current) => {
+      const keys = current.scope === comparisonScope ? current.keys : presetMonths.map((month) => month.key);
+      if (keys.includes(key) && keys.length === 1) return current;
+      return { scope: comparisonScope, keys: keys.includes(key) ? keys.filter((item) => item !== key) : [...keys, key] };
+    });
+  };
 
   const appendChat = (messages: ChatMessage[]) => {
     setChat((current) => [...current, ...messages].slice(-80));
@@ -1141,17 +1169,54 @@ function Financas() {
             <p className="outdo-eyebrow">COMPARAR</p>
             <h2 className="mt-1 font-display text-lg font-extrabold">Últimos meses</h2>
           </div>
-          <span className="text-[10px] text-muted-foreground">3 meses</span>
+          <span className="text-[10px] text-muted-foreground">{comparison.length} {comparison.length === 1 ? "mês" : "meses"}</span>
         </div>
         <div className="card-surface mt-3 overflow-hidden">
+          <div className="border-b border-border p-4">
+            <p className="text-[10px] text-muted-foreground">Período</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {(["3", "6", "year"] as const).map((period) => {
+                const selected = comparisonPeriod === period && comparisonSelection.scope !== comparisonScope;
+                return (
+                  <button
+                    key={period}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => {
+                      setComparisonPeriod(period);
+                      setComparisonSelection({ scope: "", keys: [] });
+                    }}
+                    className={`rounded-full border px-3 py-2 text-[10px] font-semibold transition-colors ${selected ? "border-primary bg-primary/10 text-primary" : "border-border bg-secondary/45 text-muted-foreground hover:text-foreground"}`}
+                  >
+                    {period === "year" ? `Ano de ${ref.getFullYear()}` : `Últimos ${period} meses`}
+                  </button>
+                );
+              })}
+            </div>
+            <div className="mt-3 flex gap-1.5 overflow-x-auto pb-1" aria-label="Meses da comparação">
+              {[...comparisonMonths].reverse().map((month) => (
+                <button
+                  key={month.key}
+                  type="button"
+                  aria-label={`Comparar ${month.label}`}
+                  aria-pressed={selectedMonthKeys.includes(month.key)}
+                  onClick={() => toggleComparisonMonth(month.key)}
+                  className={`shrink-0 rounded-full px-3 py-2 text-[10px] font-semibold transition-colors ${selectedMonthKeys.includes(month.key) ? "bg-primary text-primary-foreground" : "bg-secondary/60 text-muted-foreground hover:text-foreground"}`}
+                >
+                  {month.label}
+                </button>
+              ))}
+            </div>
+          </div>
           <MonthlyComparisonChart months={comparison} />
           {comparison.map((item, index) => (
             <div key={item.key} className={`grid grid-cols-[auto_1fr] gap-3 px-4 py-3 ${index ? "border-t border-border" : ""}`}>
               <div className="w-12 text-xs font-bold">{item.label}</div>
-              <div className="grid grid-cols-3 gap-2 text-right">
-                <div><p className="text-[8px] text-muted-foreground">Entradas</p><p className="mt-0.5 text-[10px] font-bold text-success">{currency(item.entrou)}</p></div>
-                <div><p className="text-[8px] text-muted-foreground">Gastos</p><p className="mt-0.5 text-[10px] font-bold text-destructive">{currency(item.saiu)}</p></div>
-                <div><p className="text-[8px] text-muted-foreground">Livre</p><p className={`mt-0.5 text-[10px] font-bold ${item.livre >= 0 ? "text-success" : "text-destructive"}`}>{currency(item.livre)}</p></div>
+              <div className="grid min-w-0 grid-cols-2 gap-x-3 gap-y-2 text-right sm:grid-cols-4">
+                <div className="min-w-0"><p className="text-[9px] text-muted-foreground">Entradas</p><p className="mt-0.5 break-words text-[11px] font-bold tabular-nums text-success">{currency(item.entrou)}</p></div>
+                <div className="min-w-0"><p className="text-[9px] text-muted-foreground">Gastos</p><p className="mt-0.5 break-words text-[11px] font-bold tabular-nums text-destructive">{currency(item.saiu)}</p></div>
+                <div className="min-w-0"><p className="text-[9px] text-muted-foreground">Reservas</p><p className="mt-0.5 break-words text-[11px] font-bold tabular-nums text-warning">{currency(item.reservado)}</p></div>
+                <div className="min-w-0"><p className="text-[9px] text-muted-foreground">Livre</p><p className={`mt-0.5 break-words text-[11px] font-bold tabular-nums ${item.livre >= 0 ? "text-primary" : "text-destructive"}`}>{currency(item.livre)}</p></div>
               </div>
             </div>
           ))}
