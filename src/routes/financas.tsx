@@ -22,6 +22,7 @@ import {
 import { Screen } from "@/components/Screen";
 import { useAccessState } from "@/lib/access-guard";
 import { MONTHS, currency, todayKey, uid, useStored } from "@/lib/store";
+import { answerFinanceQuestion, currentTime, interpretFinanceMessage, parseMoneyToken } from "@/lib/finance-assistant";
 
 export const Route = createFileRoute("/financas")({
   head: () => ({
@@ -61,16 +62,6 @@ type ChatMessage = {
   text: string;
 };
 
-type ParsedTransaction = {
-  kind: TxKind;
-  amount: number;
-  category: string;
-  description: string;
-  paymentMethod: string;
-  date: string;
-  time: string;
-};
-
 type FinanceBill = {
   id: string;
   name: string;
@@ -90,189 +81,6 @@ const CHIPS = [
 
 const PAYMENT_METHODS = ["Pix", "Crédito", "Débito", "Dinheiro", "Boleto", "Transferência", "Não informado"];
 const FINANCE_UPGRADE_URL = "https://lastlink.com/p/CA05E47C4/checkout-payment/";
-const MONEY_VALUE_SOURCE = "(?:\\d{1,3}(?:\\.\\d{3})+(?:,\\d{1,2})?|\\d+\\.\\d{1,2}|\\d+(?:,\\d{1,2})?)";
-
-function normalizeText(value: string) {
-  return value
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase();
-}
-
-function titleCase(value: string) {
-  return value
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean)
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
-    .join(" ");
-}
-
-function parseMoneyToken(token: string, multiplier = 1) {
-  const compact = token.replace(/\s/g, "");
-  let value: number;
-
-  if (compact.includes(".") && compact.includes(",")) {
-    value = Number(compact.replace(/\./g, "").replace(",", "."));
-  } else if (/^\d{1,3}(?:\.\d{3})+$/.test(compact)) {
-    value = Number(compact.replace(/\./g, ""));
-  } else if (/^\d+\.\d{1,2}$/.test(compact)) {
-    value = Number(compact);
-  } else {
-    value = Number(compact.replace(",", "."));
-  }
-
-  return value * multiplier;
-}
-
-function extractAmount(text: string) {
-  const withoutDates = text.replace(/\b\d{1,2}\/\d{1,2}(?:\/\d{2,4})?\b/g, " ");
-  const currencyPattern = new RegExp(`r\\$\\s*(${MONEY_VALUE_SOURCE})(?:\\s*(mil|k))?`, "i");
-  const genericPattern = new RegExp(`(${MONEY_VALUE_SOURCE})(?:\\s*(mil|k))?`, "i");
-  const match = withoutDates.match(currencyPattern) ?? withoutDates.match(genericPattern);
-  if (!match?.[1]) return null;
-
-  const multiplier = match[2] ? 1000 : 1;
-  const amount = parseMoneyToken(match[1], multiplier);
-  return Number.isFinite(amount) && amount > 0 ? amount : null;
-}
-
-function inferPaymentMethod(text: string) {
-  const q = normalizeText(text);
-  if (/\bpix\b/.test(q)) return "Pix";
-  if (/credito|cartao de credito/.test(q)) return "Crédito";
-  if (/debito|cartao de debito/.test(q)) return "Débito";
-  if (/dinheiro|especie/.test(q)) return "Dinheiro";
-  if (/boleto/.test(q)) return "Boleto";
-  if (/transferencia|ted|doc/.test(q)) return "Transferência";
-  if (/cartao/.test(q)) return "Cartão";
-  return "Não informado";
-}
-
-function inferCategory(text: string, kind: TxKind) {
-  const q = normalizeText(text);
-
-  if (kind === "receita") {
-    if (/salario|pagamento|holerite|ordenado/.test(q)) return "Salário";
-    if (/freela|freelance|servico|cliente/.test(q)) return "Trabalho extra";
-    if (/venda|vendi/.test(q)) return "Venda";
-    return "Receita";
-  }
-
-  if (kind === "meta") return /reserva|emergencia/.test(q) ? "Reserva" : "Meta";
-  if (/mercado|supermercado|ifood|restaurante|almoco|janta|lanche|cafe|comida/.test(q)) return "Alimentação";
-  if (/uber|\b99\b|gasolina|combustivel|onibus|transporte|estacionamento/.test(q)) return "Transporte";
-  if (/aluguel|condominio|luz|energia|agua|internet|moradia/.test(q)) return "Moradia";
-  if (/farmacia|remedio|medico|dentista|saude/.test(q)) return "Saúde";
-  if (/academia|suplemento|treino/.test(q)) return "Fitness";
-  if (/netflix|spotify|youtube|assinatura|streaming|iptv/.test(q)) return "Assinaturas";
-  if (/cinema|bar|festa|lazer|show/.test(q)) return "Lazer";
-  if (/roupa|tenis|calcado|shopping|renner|loja/.test(q)) return "Compras";
-  return "Outros";
-}
-
-function inferDescription(text: string, category: string, kind: TxKind) {
-  const q = normalizeText(text);
-  const descriptions: [RegExp, string][] = [
-    [/salario|ordenado|holerite/, "Salário"],
-    [/supermercado|mercado/, "Mercado"],
-    [/ifood/, "iFood"],
-    [/restaurante/, "Restaurante"],
-    [/\bcafe\b/, "Café"],
-    [/\balmoco\b/, "Almoço"],
-    [/\blanche\b/, "Lanche"],
-    [/uber/, "Uber"],
-    [/gasolina|combustivel/, "Combustível"],
-    [/aluguel/, "Aluguel"],
-    [/condominio/, "Condomínio"],
-    [/internet/, "Internet"],
-    [/academia/, "Academia"],
-    [/farmacia/, "Farmácia"],
-    [/netflix/, "Netflix"],
-    [/spotify/, "Spotify"],
-    [/youtube/, "YouTube"],
-    [/iptv/, "IPTV"],
-  ];
-  const known = descriptions.find(([pattern]) => pattern.test(q));
-  if (known) return known[1];
-
-  const moneyPattern = new RegExp(`(?:r\\$\\s*)?${MONEY_VALUE_SOURCE}(?:\\s*(?:mil|k))?`, "gi");
-  const cleaned = text
-    .replace(/\b\d{1,2}\/\d{1,2}(?:\/\d{2,4})?\b/g, " ")
-    .replace(moneyPattern, " ")
-    .replace(/\b(recebi|recebeu|entrou|ganhei|ganhou|salario|gastei|gastou|paguei|pagou|comprei|comprou|reservei|guardei|separei)\b/gi, " ")
-    .replace(/\b(pix|credito|d[eé]bito|dinheiro|boleto|transfer[eê]ncia|cart[aã]o|ted|doc)\b/gi, " ")
-    .replace(/\b(no|na|nos|nas|em|de|do|da|dos|das|para|pro|pra|pelo|pela|com)\b/gi, " ")
-    .replace(/[.,;:!?()[\]{}]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-
-  if (cleaned) return titleCase(cleaned.split(" ").slice(0, 4).join(" "));
-  if (kind === "receita" || kind === "meta") return category;
-  return category === "Outros" ? "Gasto" : category;
-}
-
-function inferKind(text: string): TxKind | null {
-  const q = normalizeText(text);
-  if (/reservei|guardei|guardar|separei.*reserva|meta/.test(q)) return "meta";
-  if (/recebi|entrou|ganhei|caiu.*conta|salario|renda|vendi|venda|pagamento.*cliente/.test(q)) return "receita";
-  if (/gastei|paguei|comprei|saiu|debitei|mercado|supermercado|restaurante|cafe|uber|gasolina|aluguel|condominio|academia|farmacia|boleto|pix.*(?:para|pro|pra)/.test(q)) return "gasto";
-  return null;
-}
-
-function inferDate(text: string) {
-  const q = normalizeText(text);
-  if (/\bontem\b/.test(q)) {
-    const date = new Date();
-    date.setDate(date.getDate() - 1);
-    return todayKey(date);
-  }
-
-  const explicit = text.match(/\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b/);
-  if (explicit) {
-    const day = Number(explicit[1]);
-    const month = Number(explicit[2]);
-    const rawYear = explicit[3] ? Number(explicit[3]) : new Date().getFullYear();
-    const year = rawYear < 100 ? 2000 + rawYear : rawYear;
-    const candidate = new Date(year, month - 1, day);
-    if (candidate.getFullYear() === year && candidate.getMonth() === month - 1 && candidate.getDate() === day) {
-      return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
-    }
-  }
-
-  return todayKey();
-}
-
-function currentTime() {
-  return new Intl.DateTimeFormat("pt-BR", {
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  }).format(new Date());
-}
-
-function inferTime(text: string) {
-  const explicit = text.match(/\b([01]?\d|2[0-3]):([0-5]\d)\b/);
-  if (!explicit) return currentTime();
-  return `${String(Number(explicit[1])).padStart(2, "0")}:${explicit[2]}`;
-}
-
-function parseTransaction(text: string): ParsedTransaction | null {
-  const kind = inferKind(text);
-  const amount = extractAmount(text);
-  if (!kind || !amount) return null;
-
-  const category = inferCategory(text, kind);
-  return {
-    kind,
-    amount,
-    category,
-    description: inferDescription(text, category, kind),
-    paymentMethod: kind === "gasto" ? inferPaymentMethod(text) : "—",
-    date: inferDate(text),
-    time: inferTime(text),
-  };
-}
 
 function txMonthMatches(tx: Tx, ref: Date) {
   const d = new Date(`${tx.date}T12:00:00`);
@@ -459,6 +267,7 @@ function Financas() {
   const [category, setCategory] = useState("");
   const [paymentMethod, setPaymentMethod] = useState("Pix");
   const [input, setInput] = useState("");
+  const [pendingFinanceMessage, setPendingFinanceMessage] = useState<string | null>(null);
   const [editingTxId, setEditingTxId] = useState<string | null>(null);
   const [editAmount, setEditAmount] = useState("");
   const [editDescription, setEditDescription] = useState("");
@@ -543,82 +352,33 @@ function Financas() {
     setChat((current) => [...current, ...messages].slice(-80));
   };
 
-  const answerQuestion = (q: string) => {
-    const normalized = normalizeText(q);
-    const summary = monthSummary(monthTxs);
-
-    if (/economizar|economia|cortar|maior gasto|onde.*gasto/.test(normalized)) {
-      const byCategory = new Map<string, number>();
-      gastos.forEach((tx) => byCategory.set(tx.category, (byCategory.get(tx.category) ?? 0) + tx.amount));
-      const top = [...byCategory.entries()].sort((a, b) => b[1] - a[1])[0];
-      if (!top) return "Ainda não há gastos suficientes para eu encontrar um padrão. Pode me dizer algo como “gastei R$ 80 no mercado, Pix”.";
-      const saving = top[1] * 0.15;
-      return `${top[0]} é sua maior categoria de gasto neste mês, com ${currency(top[1])}. Reduzindo cerca de 15%, você preservaria aproximadamente ${currency(saving)}.`;
-    }
-
-    if (/quanto.*gastei|total.*gasto|gastos.*mes/.test(normalized)) {
-      return `Você gastou ${currency(summary.saiu)} neste mês. Seu saldo livre está em ${currency(summary.livre)}.`;
-    }
-
-    if (/saldo|quanto.*tenho|quanto.*sobrou|resumo|mes/.test(normalized)) {
-      return `Neste mês entrou ${currency(summary.entrou)}, saiu ${currency(summary.saiu)} e você separou ${currency(summary.reservado)}. Seu saldo livre do mês está em ${currency(summary.livre)}.`;
-    }
-
-    if (/pix|credito|debito|dinheiro|forma.*pagamento/.test(normalized)) {
-      return paymentBreakdown.length
-        ? `Seus gastos por pagamento neste mês: ${paymentBreakdown.slice(0, 3).map(([method, value]) => `${method} ${currency(value)}`).join(" · ")}.`
-        : "Ainda não há gastos registrados neste mês.";
-    }
-
-    return "Posso registrar suas movimentações automaticamente e analisar o seu mês. Escreva do seu jeito, por exemplo: “recebi R$ 1.200 de salário” ou “gastei R$ 300 no mercado, Pix”.";
-  };
-
   const ask = (raw: string) => {
     const q = raw.trim();
     if (!q || locked) return;
-
     const userMessage: ChatMessage = { id: uid(), role: "user", text: q };
-    const parsed = parseTransaction(q);
+    const interpretation = interpretFinanceMessage(q, pendingFinanceMessage);
 
-    if (parsed) {
-      const tx: Tx = {
-        id: uid(),
-        kind: parsed.kind,
-        amount: parsed.amount,
-        category: parsed.category,
-        description: parsed.description,
-        paymentMethod: parsed.paymentMethod,
-        date: parsed.date,
-        time: parsed.time,
-        source: "chat",
-      };
-
-      setTxs((current) => [...current, tx]);
-      const sameMonth = txMonthMatches(tx, ref);
-      const nextFree = sameMonth ? livre + (tx.kind === "receita" ? tx.amount : -tx.amount) : livre;
-      const methodText = tx.kind === "gasto" ? ` · ${tx.paymentMethod || "Não informado"}` : "";
-      const action = tx.kind === "receita" ? "Receita registrada" : tx.kind === "meta" ? "Valor reservado" : "Gasto registrado";
-      const extra = sameMonth ? ` Saldo livre do mês: ${currency(nextFree)}.` : " A movimentação foi salva na data informada.";
-
-      appendChat([
-        userMessage,
-        {
-          id: uid(),
-          role: "ai",
-          text: `${action}: ${currency(tx.amount)} em ${tx.description || tx.category}${methodText}.${extra}`,
-        },
-      ]);
-      setInput("");
-      return;
+    if (interpretation.type === "transactions") {
+      const added: Tx[] = interpretation.transactions.map((parsed) => ({ ...parsed, id: uid(), source: "chat" }));
+      setTxs((current) => [...current, ...added]);
+      setPendingFinanceMessage(null);
+      const nextFree = added.filter((tx) => txMonthMatches(tx, ref)).reduce((value, tx) => value + (tx.kind === "receita" ? tx.amount : -tx.amount), livre);
+      const confirmations = added.map((tx) => {
+        const action = tx.kind === "receita" ? "Receita registrada" : tx.kind === "meta" ? "Valor reservado" : "Gasto registrado";
+        const method = tx.kind === "gasto" ? ` · ${tx.paymentMethod}` : "";
+        return `${action}: ${currency(tx.amount)} · ${tx.description}${method} · ${formatDate(tx.date)}.`;
+      });
+      appendChat([userMessage, {
+        id: uid(), role: "ai",
+        text: `${confirmations.join("\n")} Saldo livre do mês selecionado: ${currency(nextFree)}.`,
+      }]);
+    } else {
+      const response = interpretation.type === "question"
+        ? answerFinanceQuestion(q, txs, bills, ref)
+        : interpretation.message;
+      setPendingFinanceMessage(interpretation.type === "clarify" ? interpretation.context : null);
+      appendChat([userMessage, { id: uid(), role: "ai", text: response }]);
     }
-
-    const amountFound = extractAmount(q);
-    const looksTransactional = /recebi|entrou|ganhei|salario|gastei|paguei|comprei|reservei|guardei|mercado|uber|aluguel/i.test(normalizeText(q));
-    const response = looksTransactional && !amountFound
-      ? "Entendi a movimentação, mas faltou o valor. Me diga, por exemplo: “gastei R$ 80 no mercado, Pix”."
-      : answerQuestion(q);
-
-    appendChat([userMessage, { id: uid(), role: "ai", text: response }]);
     setInput("");
   };
 
@@ -842,7 +602,7 @@ function Financas() {
           </div>
           <div className="flex items-center gap-2">
             {!locked && chat.length ? (
-              <button type="button" aria-label="Limpar chat financeiro" title="Limpar chat" onClick={() => setChat([])} className="grid h-10 w-10 place-items-center rounded-xl border border-border bg-secondary text-muted-foreground hover:text-destructive">
+              <button type="button" aria-label="Limpar chat financeiro" title="Limpar chat" onClick={() => { setChat([]); setPendingFinanceMessage(null); }} className="grid h-10 w-10 place-items-center rounded-xl border border-border bg-secondary text-muted-foreground hover:text-destructive">
                 <Eraser className="h-4 w-4" />
               </button>
             ) : null}
@@ -879,7 +639,7 @@ function Financas() {
           )}
 
           <form className="mt-3 flex gap-2" onSubmit={(event) => { event.preventDefault(); ask(input); }}>
-            <input value={input} disabled={locked} onChange={(event) => setInput(event.target.value)} placeholder={locked ? "Libere o módulo para usar o chat" : "Ex.: recebi R$ 1.200 de salário"} className="min-w-0 flex-1 rounded-xl border border-border bg-input px-4 py-3 text-sm outline-none focus:border-primary/50 disabled:cursor-not-allowed disabled:opacity-45" />
+            <input value={input} disabled={locked} onChange={(event) => setInput(event.target.value)} placeholder={locked ? "Libere o módulo para usar o chat" : "Ex.: +250, -80 mercado ou resumo do mês"} className="min-w-0 flex-1 rounded-xl border border-border bg-input px-4 py-3 text-sm outline-none focus:border-primary/50 disabled:cursor-not-allowed disabled:opacity-45" />
             <button type="submit" aria-label="Enviar" disabled={locked || !input.trim()} className="outdo-primary-button grid h-12 w-12 shrink-0 place-items-center rounded-xl disabled:opacity-35">
               <Send className="h-4 w-4" />
             </button>
